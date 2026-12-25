@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Baithak Café Monochrome Theme Palette -->
+    <color name="card_background">#F5EFE6</color>
+    <color name="input_background">#DED0BE</color>
+    <color name="muted_text">#817568</color>
+    <color name="main_text">#302720</color>
+    <color name="disabled_elements">#B9AA99</color>
+
+    <!-- Additional functional monochrome shades -->
+    <color name="cafe_primary">#302720</color>
+    <color name="cafe_primary_variant">#4A3D33</color>
+    <color name="cafe_on_primary">#F5EFE6</color>
+    <color name="cafe_background">#FAF8F5</color>
+    <color name="cafe_surface">#F5EFE6</color>
+    <color name="cafe_on_surface">#302720</color>
+    <color name="cafe_error">#8B4513</color>
+    <color name="white">#FFFFFF</color>
+    <color name="black">#000000</color>
+    <color name="transparent">#00000000</color>
+</resources>

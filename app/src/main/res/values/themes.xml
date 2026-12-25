@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.BaithakCafe" parent="Theme.Material3.Light.NoActionBar">
+        <!-- Primary brand color. -->
+        <item name="colorPrimary">@color/cafe_primary</item>
+        <item name="colorPrimaryVariant">@color/cafe_primary_variant</item>
+        <item name="colorOnPrimary">@color/cafe_on_primary</item>
+        <!-- Secondary brand color -->
+        <item name="colorSecondary">@color/muted_text</item>
+        <item name="colorSecondaryVariant">@color/disabled_elements</item>
+        <item name="colorOnSecondary">@color/main_text</item>
+        <!-- Status bar color. -->
+        <item name="android:statusBarColor">@color/cafe_background</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <!-- Background & Surface -->
+        <item name="android:windowBackground">@color/cafe_background</item>
+        <item name="colorSurface">@color/card_background</item>
+        <item name="colorOnSurface">@color/main_text</item>
+    </style>
+
+    <style name="Theme.BaithakCafe.Splash" parent="Theme.BaithakCafe">
+        <item name="android:windowBackground">@color/cafe_background</item>
+    </style>
+</resources>

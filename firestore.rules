@@ -1,0 +1,48 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isUser(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasUserDoc() {
+      return isAuthenticated() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function getRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function isStaffOrAdmin() {
+      return hasUserDoc() && (getRole() == 'owner' || getRole() == 'manager');
+    }
+
+    match /users/{userId} {
+      // Users can read their own profile, or staff/admin can read profiles
+      allow read: if isUser(userId) || isStaffOrAdmin();
+
+      // New users can create their own document provided role is strictly 'customer'
+      allow create: if isUser(userId) && request.resource.data.role == 'customer';
+
+      // Users can update their own data but CANNOT change their role; staff/admin can update any profile
+      allow update: if (isUser(userId) && request.resource.data.role == resource.data.role) || isStaffOrAdmin();
+
+      // Deletion is restricted to owner role
+      allow delete: if hasUserDoc() && getRole() == 'owner';
+    }
+
+    match /store_settings/{docId} {
+      allow read: if isAuthenticated();
+      allow write: if isStaffOrAdmin();
+    }
+
+    match /reports/{docId} {
+      allow read, write: if isStaffOrAdmin();
+    }
+  }
+}

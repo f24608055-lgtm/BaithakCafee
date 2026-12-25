@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.BaithakCafe" parent="Theme.Material3.Light.NoActionBar">
+        <!-- Maintain monochrome light theme aesthetics or adapt as needed for Baithak Cafe branding -->
+        <item name="colorPrimary">@color/cafe_primary</item>
+        <item name="colorPrimaryVariant">@color/cafe_primary_variant</item>
+        <item name="colorOnPrimary">@color/cafe_on_primary</item>
+        <item name="colorSecondary">@color/muted_text</item>
+        <item name="android:statusBarColor">@color/cafe_background</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowBackground">@color/cafe_background</item>
+        <item name="colorSurface">@color/card_background</item>
+        <item name="colorOnSurface">@color/main_text</item>
+    </style>
+</resources>

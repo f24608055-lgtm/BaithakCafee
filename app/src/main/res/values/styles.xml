@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Reusable Button Style -->
+    <style name="Widget.BaithakCafe.Button" parent="Widget.Material3.Button">
+        <item name="backgroundTint">@color/cafe_primary</item>
+        <item name="android:textColor">@color/cafe_on_primary</item>
+        <item name="cornerRadius">@dimen/corner_radius</item>
+        <item name="android:textSize">@dimen/text_size_large</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+
+    <!-- Reusable Outlined Button Style -->
+    <style name="Widget.BaithakCafe.Button.Outlined" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="strokeColor">@color/cafe_primary</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="android:textColor">@color/main_text</item>
+        <item name="cornerRadius">@dimen/corner_radius</item>
+        <item name="android:textSize">@dimen/text_size_large</item>
+        <item name="android:textAllCaps">false</item>
+    </style>
+
+    <!-- Reusable Card Style -->
+    <style name="Widget.BaithakCafe.Card" parent="CardView">
+        <item name="cardBackgroundColor">@color/card_background</item>
+        <item name="cardElevation">2dp</item>
+        <item name="cardCornerRadius">@dimen/corner_radius</item>
+        <item name="strokeColor">@color/input_background</item>
+        <item name="strokeWidth">1dp</item>
+    </style>
+
+    <!-- Reusable Text Field (TextInputLayout) Style -->
+    <style name="Widget.BaithakCafe.TextInputLayout" parent="Widget.Material3.TextInputLayout.OutlinedBox">
+        <item name="boxBackgroundColor">@color/input_background</item>
+        <item name="boxBackgroundMode">outline</item>
+        <item name="boxCornerRadiusTopStart">@dimen/corner_radius</item>
+        <item name="boxCornerRadiusTopEnd">@dimen/corner_radius</item>
+        <item name="boxCornerRadiusBottomStart">@dimen/corner_radius</item>
+        <item name="boxCornerRadiusBottomEnd">@dimen/corner_radius</item>
+        <item name="boxStrokeColor">@color/muted_text</item>
+        <item name="boxStrokeWidth">1dp</item>
+        <item name="hintTextColor">@color/muted_text</item>
+    </style>
+
+    <!-- Reusable Text Input (TextInputEditText) Style -->
+    <style name="Widget.BaithakCafe.TextInputEditText" parent="Widget.Material3.TextInputEditText.OutlinedBox">
+        <item name="android:textColor">@color/main_text</item>
+        <item name="android:textSize">@dimen/text_size_medium</item>
+    </style>
+</resources>
