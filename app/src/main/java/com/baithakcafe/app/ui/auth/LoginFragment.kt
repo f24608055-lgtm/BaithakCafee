@@ -9,23 +9,18 @@ import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
 import com.baithakcafe.app.R
+import com.baithakcafe.app.data.remote.AuthManager
 import com.baithakcafe.app.databinding.FragmentLoginBinding
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.FirebaseFirestore
 
 class LoginFragment : Fragment(R.layout.fragment_login) {
 
     private var _binding: FragmentLoginBinding? = null
     private val binding get() = _binding!!
-    private lateinit var auth: FirebaseAuth
-    private lateinit var db: FirebaseFirestore
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentLoginBinding.bind(view)
-        auth = FirebaseAuth.getInstance()
-        db = FirebaseFirestore.getInstance()
 
         binding.loginButton.setOnClickListener {
             performLogin()
@@ -37,6 +32,10 @@ class LoginFragment : Fragment(R.layout.fragment_login) {
 
         binding.registerTextView.setOnClickListener {
             findNavController().navigate(R.id.action_login_to_register)
+        }
+
+        binding.guestButton.setOnClickListener {
+            performGuestLogin()
         }
     }
 
@@ -58,51 +57,47 @@ class LoginFragment : Fragment(R.layout.fragment_login) {
 
         showLoading(true)
 
-        auth.signInWithEmailAndPassword(email, password)
-            .addOnCompleteListener { task ->
-                if (task.isSuccessful) {
-                    val uid = task.result?.user?.uid
-                    if (uid != null) {
-                        fetchUserRoleAndNavigate(uid)
-                    } else {
-                        showLoading(false)
-                        Toast.makeText(requireContext(), "User ID not found", Toast.LENGTH_SHORT).show()
-                    }
-                } else {
-                    showLoading(false)
-                    Toast.makeText(
-                        requireContext(),
-                        "Login Failed: ${task.exception?.localizedMessage}",
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-            }
-    }
-
-    private fun fetchUserRoleAndNavigate(uid: String) {
-        db.collection("users").document(uid).get()
-            .addOnSuccessListener { document ->
-                if (!isAdded) return@addOnSuccessListener
+        AuthManager.login(
+            email = email,
+            password = password,
+            onSuccess = { user ->
+                if (!isAdded) return@login
                 showLoading(false)
-                val role = document?.getString("role")?.lowercase() ?: "customer"
+                Toast.makeText(requireContext(), "Login Successful", Toast.LENGTH_SHORT).show()
 
-                val destinationAction = when (role) {
+                val action = when (user.role.lowercase()) {
                     "owner" -> R.id.action_login_to_owner
                     "manager" -> R.id.action_login_to_manager
                     "cashier" -> R.id.action_login_to_cashier
                     "kitchen" -> R.id.action_login_to_kitchen
                     else -> R.id.action_login_to_customer
                 }
-
-                Toast.makeText(requireContext(), "Login Successful", Toast.LENGTH_SHORT).show()
-                findNavController().navigate(destinationAction)
-            }
-            .addOnFailureListener { e ->
-                if (!isAdded) return@addOnFailureListener
+                findNavController().navigate(action)
+            },
+            onFailure = { errorMsg ->
+                if (!isAdded) return@login
                 showLoading(false)
-                Toast.makeText(requireContext(), "Login Successful (Defaulting to Customer view): ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
-                findNavController().navigate(R.id.action_login_to_customer)
+                Toast.makeText(requireContext(), "Login Failed: $errorMsg", Toast.LENGTH_LONG).show()
             }
+        )
+    }
+
+    private fun performGuestLogin() {
+        showLoading(true)
+        AuthManager.signInAsGuest(
+            tableNumber = "QR-Scan-1",
+            onSuccess = { user ->
+                if (!isAdded) return@signInAsGuest
+                showLoading(false)
+                Toast.makeText(requireContext(), "Welcome Guest (${user.name})", Toast.LENGTH_SHORT).show()
+                findNavController().navigate(R.id.action_login_to_customer)
+            },
+            onFailure = { errorMsg ->
+                if (!isAdded) return@signInAsGuest
+                showLoading(false)
+                Toast.makeText(requireContext(), "Guest Session Failed: $errorMsg", Toast.LENGTH_SHORT).show()
+            }
+        )
     }
 
     private fun showForgotPasswordDialog() {
@@ -135,21 +130,25 @@ class LoginFragment : Fragment(R.layout.fragment_login) {
 
     private fun sendPasswordResetEmail(email: String) {
         showLoading(true)
-        auth.sendPasswordResetEmail(email)
-            .addOnCompleteListener { task ->
-                if (!isAdded) return@addOnCompleteListener
+        AuthManager.resetEmployeePassword(
+            email = email,
+            onSuccess = {
+                if (!isAdded) return@resetEmployeePassword
                 showLoading(false)
-                if (task.isSuccessful) {
-                    Toast.makeText(requireContext(), "Password reset email sent to $email", Toast.LENGTH_LONG).show()
-                } else {
-                    Toast.makeText(requireContext(), "Error sending reset email: ${task.exception?.localizedMessage}", Toast.LENGTH_LONG).show()
-                }
+                Toast.makeText(requireContext(), "Password reset link sent to $email", Toast.LENGTH_LONG).show()
+            },
+            onFailure = { errorMsg ->
+                if (!isAdded) return@resetEmployeePassword
+                showLoading(false)
+                Toast.makeText(requireContext(), "Error sending reset email: $errorMsg", Toast.LENGTH_LONG).show()
             }
+        )
     }
 
     private fun showLoading(isLoading: Boolean) {
         binding.progressBar.visibility = if (isLoading) View.VISIBLE else View.GONE
         binding.loginButton.isEnabled = !isLoading
+        binding.guestButton.isEnabled = !isLoading
     }
 
     override fun onDestroyView() {

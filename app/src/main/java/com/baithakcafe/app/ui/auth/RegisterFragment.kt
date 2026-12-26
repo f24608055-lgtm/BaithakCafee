@@ -7,23 +7,17 @@ import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
 import com.baithakcafe.app.R
-import com.baithakcafe.app.data.models.User
+import com.baithakcafe.app.data.remote.AuthManager
 import com.baithakcafe.app.databinding.FragmentRegisterBinding
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.FirebaseFirestore
 
 class RegisterFragment : Fragment(R.layout.fragment_register) {
 
     private var _binding: FragmentRegisterBinding? = null
     private val binding get() = _binding!!
-    private lateinit var auth: FirebaseAuth
-    private lateinit var db: FirebaseFirestore
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentRegisterBinding.bind(view)
-        auth = FirebaseAuth.getInstance()
-        db = FirebaseFirestore.getInstance()
 
         binding.registerButton.setOnClickListener {
             registerUser()
@@ -66,50 +60,22 @@ class RegisterFragment : Fragment(R.layout.fragment_register) {
 
         showLoading(true)
 
-        auth.createUserWithEmailAndPassword(email, password)
-            .addOnCompleteListener { task ->
-                if (task.isSuccessful) {
-                    val firebaseUser = task.result?.user
-                    val uid = firebaseUser?.uid
-
-                    if (uid != null) {
-                        // Public registrations strictly receive the default role "customer"
-                        val newUser = User(
-                            uid = uid,
-                            name = name,
-                            email = email,
-                            role = "customer",
-                            createdAt = System.currentTimeMillis(),
-                            accountStatus = "active"
-                        )
-
-                        db.collection("users").document(uid).set(newUser)
-                            .addOnSuccessListener {
-                                if (isAdded) {
-                                    showLoading(false)
-                                    Toast.makeText(requireContext(), "Account created successfully", Toast.LENGTH_SHORT).show()
-                                    findNavController().navigate(R.id.action_register_to_customer)
-                                }
-                            }
-                            .addOnFailureListener { e ->
-                                if (isAdded) {
-                                    showLoading(false)
-                                    Toast.makeText(requireContext(), "Failed to save profile: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
-                                }
-                            }
-                    } else {
-                        showLoading(false)
-                        Toast.makeText(requireContext(), "Failed to get user ID", Toast.LENGTH_SHORT).show()
-                    }
-                } else {
-                    showLoading(false)
-                    Toast.makeText(
-                        requireContext(),
-                        "Registration Failed: ${task.exception?.localizedMessage}",
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
+        AuthManager.registerCustomer(
+            name = name,
+            email = email,
+            password = password,
+            onSuccess = { user ->
+                if (!isAdded) return@registerCustomer
+                showLoading(false)
+                Toast.makeText(requireContext(), "Account created successfully (${user.name})", Toast.LENGTH_SHORT).show()
+                findNavController().navigate(R.id.action_register_to_customer)
+            },
+            onFailure = { errorMsg ->
+                if (!isAdded) return@registerCustomer
+                showLoading(false)
+                Toast.makeText(requireContext(), "Registration Failed: $errorMsg", Toast.LENGTH_LONG).show()
             }
+        )
     }
 
     private fun showLoading(isLoading: Boolean) {

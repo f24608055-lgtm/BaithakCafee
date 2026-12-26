@@ -2,25 +2,21 @@ package com.baithakcafe.app.ui.auth
 
 import android.os.Bundle
 import android.view.View
+import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
 import com.baithakcafe.app.R
+import com.baithakcafe.app.data.remote.AuthManager
 import com.baithakcafe.app.databinding.FragmentSplashBinding
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.FirebaseFirestore
 
 class SplashFragment : Fragment(R.layout.fragment_splash) {
 
     private var _binding: FragmentSplashBinding? = null
     private val binding get() = _binding!!
-    private lateinit var auth: FirebaseAuth
-    private lateinit var db: FirebaseFirestore
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentSplashBinding.bind(view)
-        auth = FirebaseAuth.getInstance()
-        db = FirebaseFirestore.getInstance()
 
         // Elegant fade-in and scale animation for logo and titles
         val logo = binding.logoCard
@@ -44,13 +40,12 @@ class SplashFragment : Fragment(R.layout.fragment_splash) {
 
     private fun checkSessionAndNavigate() {
         if (!isAdded) return
-        val currentUser = auth.currentUser
-        if (currentUser != null) {
-            db.collection("users").document(currentUser.uid).get()
-                .addOnSuccessListener { document ->
-                    if (!isAdded) return@addOnSuccessListener
-                    val role = document?.getString("role")?.lowercase() ?: "customer"
-                    val action = when (role) {
+        val currentUid = AuthManager.currentUid
+        if (currentUid != null) {
+            AuthManager.fetchUserProfile(currentUid) { user ->
+                if (!isAdded) return@fetchUserProfile
+                if (user != null && user.accountStatus.lowercase() == "active") {
+                    val action = when (user.role.lowercase()) {
                         "owner" -> R.id.action_splash_to_owner
                         "manager" -> R.id.action_splash_to_manager
                         "cashier" -> R.id.action_splash_to_cashier
@@ -59,22 +54,25 @@ class SplashFragment : Fragment(R.layout.fragment_splash) {
                     }
                     try {
                         findNavController().navigate(action)
-                    } catch (e: Exception) {
-                        // Fallback in case of rapid navigation
+                    } catch (_: Exception) {
+                        // Fallback
                     }
-                }
-                .addOnFailureListener {
-                    if (!isAdded) return@addOnFailureListener
+                } else {
+                    if (user != null && user.accountStatus.lowercase() != "active") {
+                        AuthManager.logout()
+                        Toast.makeText(requireContext(), "Account deactivated.", Toast.LENGTH_LONG).show()
+                    }
                     try {
-                        findNavController().navigate(R.id.action_splash_to_customer)
-                    } catch (e: Exception) {
+                        findNavController().navigate(R.id.action_splash_to_login)
+                    } catch (_: Exception) {
                         // Fallback
                     }
                 }
+            }
         } else {
             try {
                 findNavController().navigate(R.id.action_splash_to_login)
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 // Fallback
             }
         }

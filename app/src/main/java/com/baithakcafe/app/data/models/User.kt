@@ -5,6 +5,7 @@ data class User(
     val name: String = "",
     val email: String = "",
     val role: String = "customer",
+    val kitchenDesignation: String = "",
     val createdAt: Long = System.currentTimeMillis(),
     val accountStatus: String = "active"
 )
