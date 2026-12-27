@@ -147,40 +147,6 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Activity Monitoring & Logs Card -->
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/activityCard"
-            style="@style/Widget.BaithakCafe.Card"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/spacing_medium"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/ordersPipelineCard">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="@dimen/spacing_medium">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="sans-serif-medium"
-                    android:text="@string/realtime_activity_logs"
-                    android:textColor="@color/main_text"
-                    android:textSize="@dimen/text_size_large" />
-
-                <LinearLayout
-                    android:id="@+id/activityLogsContainer"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/spacing_small"
-                    android:orientation="vertical" />
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
         <!-- Inventory Levels & Low-Stock Alerts Card -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/inventoryCard"
@@ -190,7 +156,7 @@
             android:layout_marginTop="@dimen/spacing_medium"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/activityCard">
+            app:layout_constraintTop_toBottomOf="@id/ordersPipelineCard">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -227,6 +193,89 @@
                     android:fontFamily="sans-serif-medium"
                     android:text="@string/low_stock_alerts_default"
                     android:textColor="@color/cafe_primary" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/addInventoryItemBtn"
+                    style="@style/Widget.BaithakCafe.Button"
+                    android:layout_width="match_parent"
+                    android:layout_height="@dimen/button_height"
+                    android:layout_marginTop="@dimen/spacing_small"
+                    android:text="@string/add_raw_material" />
+
+                <LinearLayout
+                    android:id="@+id/inventoryContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/spacing_small"
+                    android:orientation="vertical" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Inventory Transaction History & Consumption Card -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/inventoryTxCard"
+            style="@style/Widget.BaithakCafe.Card"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/spacing_medium"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/inventoryCard">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="@dimen/spacing_medium">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="@string/inventory_consumption_tx"
+                    android:textColor="@color/main_text"
+                    android:textSize="@dimen/text_size_large" />
+
+                <LinearLayout
+                    android:id="@+id/inventoryTxContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/spacing_small"
+                    android:orientation="vertical" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Activity Monitoring & Logs Card -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/activityCard"
+            style="@style/Widget.BaithakCafe.Card"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/spacing_medium"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/inventoryTxCard">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="@dimen/spacing_medium">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="@string/realtime_activity_logs"
+                    android:textColor="@color/main_text"
+                    android:textSize="@dimen/text_size_large" />
+
+                <LinearLayout
+                    android:id="@+id/activityLogsContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/spacing_small"
+                    android:orientation="vertical" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -239,7 +288,7 @@
             android:layout_marginTop="@dimen/spacing_medium"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/inventoryCard">
+            app:layout_constraintTop_toBottomOf="@id/activityCard">
 
             <LinearLayout
                 android:layout_width="match_parent"

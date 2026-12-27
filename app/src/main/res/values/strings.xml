@@ -63,6 +63,8 @@
     <string name="inventory_low_stock_alerts">Inventory &amp; Low-Stock Alerts</string>
     <string name="total_stock_items_default">Total Managed Raw Stock Items: 0</string>
     <string name="low_stock_alerts_default">Low Stock Alerts: None</string>
+    <string name="add_raw_material">Add Raw Material Item</string>
+    <string name="inventory_consumption_tx">Inventory Consumption &amp; Transactions</string>
     <string name="staff_ops_attendance">Staff Operations &amp; Attendance</string>
     <string name="cashier_activity_default">Cashier Activity: Active Terminal</string>
     <string name="kitchen_activity_default">Kitchen Activity: Kitchen Staff Accounts</string>
@@ -85,4 +87,43 @@
     <string name="activity_monitor_default">Activity Monitor: Staff Active</string>
     <string name="seed_data_button_text">Seed Sample Cafe Menu &amp; Inventory Data</string>
     <string name="add_edit_menu_button_text">Add / Edit Cafe Menu Items &amp; Prices</string>
+
+    <string name="revenue_payment_charts">Revenue &amp; Payment Charts</string>
+    <string name="top_selling_items_title">Top-Selling Food Items &amp; Sales Contribution</string>
+    <string name="operational_expense_mgmt">Operational Expense Management</string>
+    <string name="record_new_expense">Record New Expense</string>
+    <string name="vendor_payable_mgmt">Vendor Payable &amp; Balance Management</string>
+    <string name="add_vendor_profile">Add Vendor Profile</string>
+    <string name="downloadable_csv_reports">Downloadable CSV Reports Center</string>
+    <string name="export_revenue_csv">Export Revenue Report (CSV)</string>
+    <string name="export_bestsellers_csv">Export Best-Selling Products (CSV)</string>
+    <string name="export_expenses_csv">Export Expenses &amp; Vendor Payments (CSV)</string>
+    <string name="export_pnl_csv">Export Profit &amp; Loss Statement (CSV)</string>
+    <string name="monthly_salary_dashboard">Monthly Salary &amp; Payroll Dashboard</string>
+    <string name="employee_attendance_audit">Employee Attendance Audit</string>
+    <string name="owner_activity_monitor">Owner Activity Monitoring Feed</string>
+    <string name="generate_automated_report">Generate Automated Business Report (CSV)</string>
+
+    <string name="qr_table_ordering_title">Waiterless QR Table Ordering</string>
+    <string name="qr_table_ordering_subtitle">Select or Scan Table QR Code to start waiterless ordering.</string>
+    <string name="select_table_number">Select Table Number:</string>
+    <string name="qr_code_content_desc">QR Code</string>
+    <string name="table_token_default">Token: TBL-TOKEN-01</string>
+    <string name="scan_qr_open_menu">Scan QR &amp; Open Menu</string>
+    <string name="back_to_menu">← Back to Menu</string>
+    <string name="food_asset_content_desc">3D Food Asset</string>
+    <string name="model_available_badge">3D Model Available • Touch to Rotate</string>
+    <string name="description_label">Description:</string>
+    <string name="ingredients_label">Ingredients:</string>
+
+    <string name="token_format">Token: %1$s</string>
+    <string name="food_name_default">Special Kadak Doodh Patti</string>
+    <string name="availability_default">Available</string>
+    <string name="category_price_default">Category: Tea and Coffee • Price: PKR 140.00</string>
+    <string name="description_text_default">Traditional slow-brewed cardamom tea made with fresh whole milk.</string>
+    <string name="ingredients_text_default">Black tea leaves, Whole milk, Green cardamom, Sugar</string>
+    <string name="btn_minus">-</string>
+    <string name="quantity_default">1</string>
+    <string name="btn_plus">+</string>
+    <string name="add_to_cart">Add to Cart</string>
 </resources>

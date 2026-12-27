@@ -1,0 +1,17 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+  <!-- Cold Coffee Glass 3D Vector -->
+  <path
+      android:fillColor="#302720"
+      android:pathData="M30,24 L66,24 L60,80 L36,80 Z" />
+  <path
+      android:fillColor="#DED0BE"
+      android:pathData="M28,20 L68,20 L66,28 L30,28 Z" />
+  <!-- Straw -->
+  <path
+      android:fillColor="#817568"
+      android:pathData="M52,10 L56,10 L48,82 L44,82 Z" />
+</vector>

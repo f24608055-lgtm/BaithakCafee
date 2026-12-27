@@ -1,0 +1,29 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+  <!-- Tea Cup 3D Vector -->
+  <path
+      android:fillColor="#302720"
+      android:pathData="M24,40 L72,40 C72,58 60,68 48,68 C36,68 24,58 24,40 Z" />
+  <path
+      android:fillColor="#817568"
+      android:pathData="M20,38 L76,38 L76,42 L20,42 Z" />
+  <path
+      android:fillColor="#DED0BE"
+      android:pathData="M70,44 C82,44 82,56 70,58 L70,52 C76,52 76,48 70,48 Z" />
+  <path
+      android:fillColor="#302720"
+      android:pathData="M16,72 L80,72 L80,76 L16,76 Z" />
+  <!-- Steam Curves -->
+  <path
+      android:fillColor="#817568"
+      android:pathData="M36,24 C34,20 38,18 36,14 L38,14 C40,18 36,20 38,24 Z" />
+  <path
+      android:fillColor="#817568"
+      android:pathData="M48,26 C46,22 50,20 48,16 L50,16 C52,20 48,22 50,26 Z" />
+  <path
+      android:fillColor="#817568"
+      android:pathData="M60,24 C58,20 62,18 60,14 L62,14 C64,18 60,20 62,24 Z" />
+</vector>

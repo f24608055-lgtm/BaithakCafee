@@ -1,0 +1,16 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+  <!-- Lava Cake 3D Vector -->
+  <path
+      android:fillColor="#302720"
+      android:pathData="M24,36 L72,36 L66,76 L30,76 Z" />
+  <path
+      android:fillColor="#817568"
+      android:pathData="M20,32 C20,24 76,24 76,32 C76,40 20,40 20,32 Z" />
+  <path
+      android:fillColor="#302720"
+      android:pathData="M42,32 C42,48 54,48 54,32 Z" />
+</vector>

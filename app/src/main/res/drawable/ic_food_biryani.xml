@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+  <!-- Biryani Bowl 3D Vector -->
+  <path
+      android:fillColor="#302720"
+      android:pathData="M16,40 L80,40 C80,64 64,76 48,76 C32,76 16,64 16,40 Z" />
+  <path
+      android:fillColor="#817568"
+      android:pathData="M20,38 C20,28 76,28 76,38 Z" />
+</vector>

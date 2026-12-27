@@ -1,0 +1,16 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+  <!-- Triangle Sandwich 3D Vector -->
+  <path
+      android:fillColor="#302720"
+      android:pathData="M16,72 L80,72 L48,20 Z" />
+  <path
+      android:fillColor="#DED0BE"
+      android:pathData="M24,68 L72,68 L48,28 Z" />
+  <path
+      android:fillColor="#817568"
+      android:pathData="M32,60 L64,60 L48,36 Z" />
+</vector>

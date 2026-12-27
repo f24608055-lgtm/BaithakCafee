@@ -68,7 +68,7 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Revenue & Financial Metrics Card -->
+        <!-- Revenue Analytics & Financial Overview Card -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/financialCard"
             style="@style/Widget.BaithakCafe.Card"
@@ -211,9 +211,9 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Payments & Sales Breakdown Card -->
+        <!-- Interactive Revenue & Best Sellers Charts Card -->
         <com.google.android.material.card.MaterialCardView
-            android:id="@+id/paymentsCard"
+            android:id="@+id/chartsCard"
             style="@style/Widget.BaithakCafe.Card"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
@@ -232,52 +232,34 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:fontFamily="sans-serif-medium"
-                    android:text="@string/payment_methods_best_sellers"
+                    android:text="@string/revenue_payment_charts"
                     android:textColor="@color/main_text"
                     android:textSize="@dimen/text_size_large" />
 
-                <View
+                <com.github.mikephil.charting.charts.BarChart
+                    android:id="@+id/revenueBarChart"
                     android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:layout_marginVertical="@dimen/spacing_small"
-                    android:background="@color/input_background" />
+                    android:layout_height="200dp"
+                    android:layout_marginTop="@dimen/spacing_small" />
 
-                <TextView
-                    android:id="@+id/cashReceivedTv"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/cash_payments_default"
-                    android:textColor="@color/main_text" />
-
-                <TextView
-                    android:id="@+id/easypaisaReceivedTv"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/spacing_micro"
-                    android:text="@string/easypaisa_payments_default"
-                    android:textColor="@color/main_text" />
-
-                <TextView
-                    android:id="@+id/bestSellersTv"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/spacing_small"
-                    android:fontFamily="sans-serif-medium"
-                    android:text="@string/best_sellers_default"
-                    android:textColor="@color/cafe_primary" />
+                <com.github.mikephil.charting.charts.PieChart
+                    android:id="@+id/paymentPieChart"
+                    android:layout_width="match_parent"
+                    android:layout_height="200dp"
+                    android:layout_marginTop="@dimen/spacing_medium" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Live Activity & Staff Operations Card -->
+        <!-- Top-Selling Products & Filtering Card -->
         <com.google.android.material.card.MaterialCardView
-            android:id="@+id/activityCard"
+            android:id="@+id/topSellersCard"
             style="@style/Widget.BaithakCafe.Card"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/spacing_medium"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/paymentsCard">
+            app:layout_constraintTop_toBottomOf="@id/chartsCard">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -289,34 +271,269 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:fontFamily="sans-serif-medium"
-                    android:text="@string/live_activity_feed"
+                    android:text="@string/top_selling_items_title"
                     android:textColor="@color/main_text"
                     android:textSize="@dimen/text_size_large" />
 
-                <TextView
-                    android:id="@+id/salaryStatusTv"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/spacing_micro"
-                    android:text="@string/salary_payment_status_default"
-                    android:textColor="@color/muted_text" />
-
-                <TextView
-                    android:id="@+id/inventoryStatusTv"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/spacing_micro"
-                    android:text="@string/inventory_status_default"
-                    android:textColor="@color/main_text" />
-
-                <TextView
-                    android:id="@+id/staffActivityTv"
-                    android:layout_width="wrap_content"
+                <LinearLayout
+                    android:id="@+id/topSellersContainer"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/spacing_small"
+                    android:orientation="vertical" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Expense Management Card -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/expenseCard"
+            style="@style/Widget.BaithakCafe.Card"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/spacing_medium"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/topSellersCard">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="@dimen/spacing_medium">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
                     android:fontFamily="sans-serif-medium"
-                    android:text="@string/activity_monitor_default"
-                    android:textColor="@color/cafe_primary" />
+                    android:text="@string/operational_expense_mgmt"
+                    android:textColor="@color/main_text"
+                    android:textSize="@dimen/text_size_large" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/recordExpenseBtn"
+                    style="@style/Widget.BaithakCafe.Button"
+                    android:layout_width="match_parent"
+                    android:layout_height="@dimen/button_height"
+                    android:layout_marginTop="@dimen/spacing_small"
+                    android:text="@string/record_new_expense" />
+
+                <LinearLayout
+                    android:id="@+id/expensesContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/spacing_small"
+                    android:orientation="vertical" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Vendor Management Card -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/vendorCard"
+            style="@style/Widget.BaithakCafe.Card"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/spacing_medium"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/expenseCard">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="@dimen/spacing_medium">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="@string/vendor_payable_mgmt"
+                    android:textColor="@color/main_text"
+                    android:textSize="@dimen/text_size_large" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/addVendorBtn"
+                    style="@style/Widget.BaithakCafe.Button"
+                    android:layout_width="match_parent"
+                    android:layout_height="@dimen/button_height"
+                    android:layout_marginTop="@dimen/spacing_small"
+                    android:text="@string/add_vendor_profile" />
+
+                <LinearLayout
+                    android:id="@+id/vendorsContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/spacing_small"
+                    android:orientation="vertical" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Monthly Salary & Payroll Dashboard Card -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/salaryCard"
+            style="@style/Widget.BaithakCafe.Card"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/spacing_medium"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/vendorCard">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="@dimen/spacing_medium">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="@string/monthly_salary_dashboard"
+                    android:textColor="@color/main_text"
+                    android:textSize="@dimen/text_size_large" />
+
+                <LinearLayout
+                    android:id="@+id/salariesContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/spacing_small"
+                    android:orientation="vertical" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Employee Attendance Audit Card -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/attendanceCard"
+            style="@style/Widget.BaithakCafe.Card"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/spacing_medium"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/salaryCard">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="@dimen/spacing_medium">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="@string/employee_attendance_audit"
+                    android:textColor="@color/main_text"
+                    android:textSize="@dimen/text_size_large" />
+
+                <LinearLayout
+                    android:id="@+id/attendanceContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/spacing_small"
+                    android:orientation="vertical" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Owner Activity Monitoring Feed Card -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/activityMonitorCard"
+            style="@style/Widget.BaithakCafe.Card"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/spacing_medium"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/attendanceCard">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="@dimen/spacing_medium">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="@string/owner_activity_monitor"
+                    android:textColor="@color/main_text"
+                    android:textSize="@dimen/text_size_large" />
+
+                <LinearLayout
+                    android:id="@+id/activityMonitorContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/spacing_small"
+                    android:orientation="vertical" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Download CSV Reports Center Card -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/csvReportsCard"
+            style="@style/Widget.BaithakCafe.Card"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/spacing_medium"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/activityMonitorCard">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="@dimen/spacing_medium">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="@string/downloadable_csv_reports"
+                    android:textColor="@color/main_text"
+                    android:textSize="@dimen/text_size_large" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/exportAutomatedReportBtn"
+                    style="@style/Widget.BaithakCafe.Button"
+                    android:layout_width="match_parent"
+                    android:layout_height="@dimen/button_height"
+                    android:layout_marginTop="@dimen/spacing_small"
+                    android:text="@string/generate_automated_report" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/exportRevenueCsvBtn"
+                    style="@style/Widget.BaithakCafe.Button.Outlined"
+                    android:layout_width="match_parent"
+                    android:layout_height="@dimen/button_height"
+                    android:layout_marginTop="@dimen/spacing_small"
+                    android:text="@string/export_revenue_csv" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/exportBestSellersCsvBtn"
+                    style="@style/Widget.BaithakCafe.Button.Outlined"
+                    android:layout_width="match_parent"
+                    android:layout_height="@dimen/button_height"
+                    android:layout_marginTop="@dimen/spacing_micro"
+                    android:text="@string/export_bestsellers_csv" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/exportExpensesCsvBtn"
+                    style="@style/Widget.BaithakCafe.Button.Outlined"
+                    android:layout_width="match_parent"
+                    android:layout_height="@dimen/button_height"
+                    android:layout_marginTop="@dimen/spacing_micro"
+                    android:text="@string/export_expenses_csv" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/exportPnlCsvBtn"
+                    style="@style/Widget.BaithakCafe.Button.Outlined"
+                    android:layout_width="match_parent"
+                    android:layout_height="@dimen/button_height"
+                    android:layout_marginTop="@dimen/spacing_micro"
+                    android:text="@string/export_pnl_csv" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -329,7 +546,7 @@
             android:layout_marginTop="@dimen/spacing_medium"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/activityCard">
+            app:layout_constraintTop_toBottomOf="@id/csvReportsCard">
 
             <LinearLayout
                 android:layout_width="match_parent"

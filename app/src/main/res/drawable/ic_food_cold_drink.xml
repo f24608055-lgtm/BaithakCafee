@@ -1,0 +1,16 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+  <!-- Cold Drink Can 3D Vector -->
+  <path
+      android:fillColor="#302720"
+      android:pathData="M32,24 L64,24 L64,76 L32,76 Z" />
+  <path
+      android:fillColor="#817568"
+      android:pathData="M32,20 L64,20 L64,26 L32,26 Z" />
+  <path
+      android:fillColor="#DED0BE"
+      android:pathData="M36,40 L60,40 L60,60 L36,60 Z" />
+</vector>

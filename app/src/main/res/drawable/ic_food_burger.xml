@@ -1,0 +1,16 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+  <!-- Burger 3D Vector -->
+  <path
+      android:fillColor="#302720"
+      android:pathData="M20,44 C20,24 76,24 76,44 Z" />
+  <path
+      android:fillColor="#817568"
+      android:pathData="M16,48 L80,48 L80,56 L16,56 Z" />
+  <path
+      android:fillColor="#302720"
+      android:pathData="M20,60 L76,60 C76,72 20,72 20,60 Z" />
+</vector>

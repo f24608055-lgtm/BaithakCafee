@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+  <!-- Samosa 3D Vector -->
+  <path
+      android:fillColor="#302720"
+      android:pathData="M48,16 L80,76 L16,76 Z" />
+  <path
+      android:fillColor="#817568"
+      android:pathData="M48,26 L72,70 L24,70 Z" />
+</vector>
