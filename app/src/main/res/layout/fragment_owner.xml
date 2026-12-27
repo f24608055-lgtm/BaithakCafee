@@ -10,7 +10,7 @@
         android:id="@+id/topAppBar"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:background="@color/card_background"
+        android:background="@color/cafe_primary"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingHorizontal="@dimen/spacing_medium"
@@ -36,10 +36,10 @@
                 android:id="@+id/dashboardTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:fontFamily="serif"
+                android:fontFamily="sans-serif-black"
                 android:text="Owner Command"
-                android:textColor="@color/main_text"
-                android:textSize="18sp"
+                android:textColor="@color/white"
+                android:textSize="20sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -49,7 +49,7 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="Baithak Café"
-                android:textColor="@color/muted_text"
+                android:textColor="@color/header_subtle"
                 android:textSize="12sp" />
         </LinearLayout>
 
@@ -64,13 +64,13 @@
             android:paddingVertical="4dp"
             android:text="Owner"
             android:textColor="@color/cafe_primary"
-            android:textSize="11sp" />
+            android:textSize="12sp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/logoutButton"
             style="@style/Widget.BaithakCafe.Button.Outlined"
-            android:layout_width="38dp"
-            android:layout_height="36dp"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
             android:contentDescription="@string/logout"
             android:insetTop="0dp"
             android:insetBottom="0dp"
@@ -277,7 +277,7 @@
                                 android:layout_height="wrap_content"
                                 android:text="Active Orders"
                                 android:textColor="@color/muted_text"
-                                android:textSize="11sp" />
+                                android:textSize="12sp" />
 
                             <TextView
                                 android:id="@+id/kpiActiveOrdersTv"
@@ -304,7 +304,7 @@
                                 android:layout_height="wrap_content"
                                 android:text="Pending Payments"
                                 android:textColor="@color/muted_text"
-                                android:textSize="11sp" />
+                                android:textSize="12sp" />
 
                             <TextView
                                 android:id="@+id/kpiPendingPaymentsTv"
@@ -338,7 +338,7 @@
                                 android:layout_height="wrap_content"
                                 android:text="Low-Stock Alerts"
                                 android:textColor="@color/muted_text"
-                                android:textSize="11sp" />
+                                android:textSize="12sp" />
 
                             <TextView
                                 android:id="@+id/kpiLowStockTv"
@@ -365,7 +365,7 @@
                                 android:layout_height="wrap_content"
                                 android:text="Present Today"
                                 android:textColor="@color/muted_text"
-                                android:textSize="11sp" />
+                                android:textSize="12sp" />
 
                             <TextView
                                 android:id="@+id/kpiStaffPresentTv"
@@ -427,7 +427,7 @@
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
                             android:text="Mark Read"
-                            android:textSize="11sp"
+                            android:textSize="12sp"
                             app:cornerRadius="100dp" />
                     </LinearLayout>
 
@@ -1091,6 +1091,14 @@
                         android:layout_height="46dp"
                         android:layout_marginTop="@dimen/spacing_12"
                         android:text="@string/add_employee" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/teamLoginsButton"
+                        style="@style/Widget.BaithakCafe.Button"
+                        android:layout_width="match_parent"
+                        android:layout_height="46dp"
+                        android:layout_marginTop="@dimen/spacing_12"
+                        android:text="Set up team logins" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/seedDataButton"

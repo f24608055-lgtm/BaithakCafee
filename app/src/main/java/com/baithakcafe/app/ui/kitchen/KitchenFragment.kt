@@ -15,6 +15,7 @@ import com.baithakcafe.app.data.remote.AuthManager
 import com.baithakcafe.app.data.remote.DashboardRepository
 import com.baithakcafe.app.databinding.FragmentKitchenBinding
 import com.baithakcafe.app.ui.components.CafeUiHelper
+import com.baithakcafe.app.ui.components.Motion
 import com.google.android.material.button.MaterialButton
 import com.google.firebase.firestore.ListenerRegistration
 
@@ -29,6 +30,7 @@ class KitchenFragment : Fragment(R.layout.fragment_kitchen) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentKitchenBinding.bind(view)
+        if (savedInstanceState == null) Motion.enterDashboard(binding.root)
 
         AuthManager.verifyRole(
             allowedRoles = listOf("kitchen", "manager", "owner"),
@@ -42,7 +44,7 @@ class KitchenFragment : Fragment(R.layout.fragment_kitchen) {
             onUnauthorized = { errorMsg ->
                 if (!isAdded) return@verifyRole
                 Toast.makeText(requireContext(), errorMsg, Toast.LENGTH_LONG).show()
-                findNavController().navigate(R.id.action_kitchen_to_login)
+                findNavController().popBackStack(R.id.customerFragment, false)
             }
         )
 
@@ -67,7 +69,7 @@ class KitchenFragment : Fragment(R.layout.fragment_kitchen) {
         binding.logoutButton.setOnClickListener {
             AuthManager.logout()
             Toast.makeText(requireContext(), "Logged out successfully", Toast.LENGTH_SHORT).show()
-            findNavController().navigate(R.id.action_kitchen_to_login)
+            findNavController().popBackStack(R.id.customerFragment, false)
         }
     }
 
@@ -170,7 +172,7 @@ class KitchenFragment : Fragment(R.layout.fragment_kitchen) {
             val assigned = order.preparedBy.ifEmpty { "Unassigned" }
             text = "Assigned: $assigned • ${minutesAgo}m ago (${DashboardRepository.formatKarachiTime(order.createdAt, "hh:mm a")})"
             setTextColor(requireContext().getColor(R.color.muted_text))
-            textSize = 11.5f
+            textSize = 12f
         })
 
         val (btnLabel, nextStatus, toastMsg) = when (order.orderStatus.lowercase()) {

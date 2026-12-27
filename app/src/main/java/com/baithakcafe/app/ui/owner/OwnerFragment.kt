@@ -1,6 +1,7 @@
 package com.baithakcafe.app.ui.owner
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.graphics.Color
 import android.os.Bundle
 import android.text.InputType
@@ -29,9 +30,11 @@ import com.baithakcafe.app.data.models.Order
 import com.baithakcafe.app.data.models.SalaryRecord
 import com.baithakcafe.app.data.models.User
 import com.baithakcafe.app.data.models.Vendor
+import com.baithakcafe.app.data.MenuCatalog
 import com.baithakcafe.app.data.remote.AuthManager
 import com.baithakcafe.app.data.remote.DashboardRepository
 import com.baithakcafe.app.databinding.FragmentOwnerBinding
+import com.baithakcafe.app.ui.components.CafeUiHelper
 import com.baithakcafe.app.utils.BusinessReportGenerator
 import com.baithakcafe.app.utils.CsvExporter
 import com.github.mikephil.charting.components.XAxis
@@ -43,6 +46,7 @@ import com.github.mikephil.charting.data.PieDataSet
 import com.github.mikephil.charting.data.PieEntry
 import com.github.mikephil.charting.formatter.IndexAxisValueFormatter
 import com.github.mikephil.charting.formatter.PercentFormatter
+import com.baithakcafe.app.ui.components.Motion
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.firebase.firestore.ListenerRegistration
@@ -70,7 +74,7 @@ class OwnerFragment : Fragment(R.layout.fragment_owner) {
     private var notificationsListener: ListenerRegistration? = null
 
     private var currentUser: User? = null
-    private var selectedSection: String = "All"
+    private var selectedSection: String = "Overview"
     private var chartsAnimatedOnce = false
     private var selectedTimeframe: String = "All Time" // Today, This Month, This Year, All Time
     private var selectedMonthCal: Calendar = Calendar.getInstance(DashboardRepository.karachiTz)
@@ -85,25 +89,18 @@ class OwnerFragment : Fragment(R.layout.fragment_owner) {
     private val currentStaff = mutableListOf<User>()
     private val currentNotifications = mutableListOf<NotificationItem>()
 
-    private val iconOptions = listOf(
-        "Chai / Tea" to "ic_food_chai",
-        "Coffee" to "ic_food_coffee",
-        "Halwa Puri / Breakfast" to "ic_food_halwa_puri",
-        "Club Sandwich" to "ic_food_club_sandwich",
-        "Burger" to "ic_food_burger",
-        "Samosa / Snacks" to "ic_food_samosa",
-        "Lava Cake / Dessert" to "ic_food_lava_cake",
-        "Cold Drink / Margarita" to "ic_food_cold_drink",
-        "Biryani / Special" to "ic_food_biryani"
-    )
+    private val iconOptions = MenuCatalog.iconOptions
+    private var menuCategory = MenuCatalog.categories.first()
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentOwnerBinding.bind(view)
+        if (savedInstanceState == null) Motion.enterDashboard(binding.root)
 
         binding.headerDateTv.text = "Baithak Café • ${DashboardRepository.formatKarachiTime(System.currentTimeMillis(), "EEE, dd MMM yyyy")}"
         updateSelectedMonthLabel()
         setupSectionFilters()
+        applySectionVisibility()
         setupTimeframeFilters()
         bindClickListeners()
 
@@ -118,7 +115,7 @@ class OwnerFragment : Fragment(R.layout.fragment_owner) {
             onUnauthorized = { errorMsg ->
                 if (!isAdded) return@verifyRole
                 Toast.makeText(requireContext(), errorMsg, Toast.LENGTH_LONG).show()
-                findNavController().navigate(R.id.action_owner_to_login)
+                findNavController().popBackStack(R.id.customerFragment, false)
             }
         )
     }
@@ -128,7 +125,7 @@ class OwnerFragment : Fragment(R.layout.fragment_owner) {
         binding.openManagerBtn.setOnClickListener { findNavController().navigate(R.id.action_owner_to_manager) }
         binding.openCashierBtn.setOnClickListener { findNavController().navigate(R.id.action_owner_to_cashier) }
         binding.openKitchenBtn.setOnClickListener { findNavController().navigate(R.id.action_owner_to_kitchen) }
-        binding.openCustomerBtn.setOnClickListener { findNavController().navigate(R.id.action_owner_to_customer) }
+        binding.openCustomerBtn.setOnClickListener { findNavController().popBackStack(R.id.customerFragment, false) }
 
         // Notifications
         binding.markAllReadBtn.setOnClickListener {
@@ -195,6 +192,7 @@ class OwnerFragment : Fragment(R.layout.fragment_owner) {
 
         // Staff & seed
         binding.addEmployeeButton.setOnClickListener { showAddEmployeeDialog() }
+        binding.teamLoginsButton.setOnClickListener { showTeamLoginsDialog() }
         binding.seedDataButton.setOnClickListener {
             binding.seedDataButton.isEnabled = false
             DashboardRepository.seedDefaultDataIfEmpty {
@@ -202,7 +200,7 @@ class OwnerFragment : Fragment(R.layout.fragment_owner) {
                     binding.seedDataButton.isEnabled = true
                     Toast.makeText(
                         requireContext(),
-                        "Sample Menu, Kitchen Staff, Inventory, Vendors & Salaries ready!",
+                        "Sample staff, inventory, vendors and salaries are ready",
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -212,7 +210,7 @@ class OwnerFragment : Fragment(R.layout.fragment_owner) {
         binding.logoutButton.setOnClickListener {
             AuthManager.logout()
             Toast.makeText(requireContext(), "Logged out successfully", Toast.LENGTH_SHORT).show()
-            findNavController().navigate(R.id.action_owner_to_login)
+            findNavController().popBackStack(R.id.customerFragment, false)
         }
     }
 
@@ -247,7 +245,7 @@ class OwnerFragment : Fragment(R.layout.fragment_owner) {
                 else com.google.android.material.R.attr.materialButtonOutlinedStyle
             ).apply {
                 text = option
-                textSize = 11f
+                textSize = 12f
                 isAllCaps = false
                 insetTop = 0
                 insetBottom = 0
@@ -276,7 +274,7 @@ class OwnerFragment : Fragment(R.layout.fragment_owner) {
 
     private fun setupSectionFilters() {
         binding.sectionFilterContainer.removeAllViews()
-        val sections = listOf("All", "Overview", "Finance", "Operations", "Team")
+        val sections = listOf("Overview", "Finance", "Operations", "Team", "All")
         for (section in sections) {
             val isSelected = section == selectedSection
             val btn = MaterialButton(
@@ -311,6 +309,7 @@ class OwnerFragment : Fragment(R.layout.fragment_owner) {
                     selectedSection = section
                     setupSectionFilters()
                     applySectionVisibility()
+                    Motion.enterDashboard(binding.root)
                 }
             }
             binding.sectionFilterContainer.addView(btn)
@@ -390,7 +389,7 @@ class OwnerFragment : Fragment(R.layout.fragment_owner) {
             updateLiveOpsSnapshot()
         }
 
-        menuListener = DashboardRepository.observeMenuItems("All", "") { items ->
+        menuListener = DashboardRepository.observeMenuItems { items ->
             if (!isAdded || _binding == null) return@observeMenuItems
             currentMenu.clear()
             currentMenu.addAll(items)
@@ -465,16 +464,16 @@ class OwnerFragment : Fragment(R.layout.fragment_owner) {
             it.date == today && (it.status.equals("Present", ignoreCase = true) || it.status.equals("Late", ignoreCase = true))
         }
 
-        binding.kpiActiveOrdersTv.text = activeOrders.toString()
-        binding.kpiPendingPaymentsTv.text = pendingPayments.toString()
-        binding.kpiLowStockTv.text = lowStockItems.size.toString()
+        Motion.countTo(binding.kpiActiveOrdersTv, activeOrders)
+        Motion.countTo(binding.kpiPendingPaymentsTv, pendingPayments)
+        Motion.countTo(binding.kpiLowStockTv, lowStockItems.size)
         binding.kpiLowStockTv.setTextColor(
             requireContext().getColor(if (lowStockItems.isEmpty()) R.color.cafe_success else R.color.cafe_error)
         )
-        binding.kpiStaffPresentTv.text = presentToday.toString()
+        Motion.countTo(binding.kpiStaffPresentTv, presentToday)
 
         if (currentInventory.isEmpty()) {
-            binding.ownerInventoryAlertTv.text = "Inventory: No items yet. Tap 'Seed Sample Cafe Menu & Inventory Data' below."
+            binding.ownerInventoryAlertTv.text = "Inventory: No items yet. Open Team and tap 'Load sample data'."
             binding.ownerInventoryAlertTv.setTextColor(requireContext().getColor(R.color.muted_text))
         } else if (lowStockItems.isNotEmpty()) {
             val preview = lowStockItems.take(4).joinToString(", ") {
@@ -519,7 +518,7 @@ class OwnerFragment : Fragment(R.layout.fragment_owner) {
             val msg = TextView(requireContext()).apply {
                 text = "${notif.message} • ${DashboardRepository.formatKarachiTime(notif.timestamp)}"
                 setTextColor(requireContext().getColor(R.color.muted_text))
-                textSize = 11.5f
+                textSize = 12f
             }
             row.addView(title)
             row.addView(msg)
@@ -610,15 +609,15 @@ class OwnerFragment : Fragment(R.layout.fragment_owner) {
             BarEntry(3f, netProfit.toFloat())
         )
         val barColors = listOf(
-            "#2E221B".toColorInt(),
-            "#276749".toColorInt(),
-            "#A8382B".toColorInt(),
-            if (netProfit >= 0) "#B5843B".toColorInt() else "#A8382B".toColorInt()
+            "#0F5A41".toColorInt(),
+            "#1B7A4B".toColorInt(),
+            "#C92C62".toColorInt(),
+            if (netProfit >= 0) "#F7A81B".toColorInt() else "#C92C62".toColorInt()
         )
 
         val barDataSet = BarDataSet(barEntries, "Amount (PKR)").apply {
             colors = barColors
-            valueTextColor = "#231A14".toColorInt()
+            valueTextColor = "#14231D".toColorInt()
             valueTextSize = 10f
         }
 
@@ -628,15 +627,15 @@ class OwnerFragment : Fragment(R.layout.fragment_owner) {
             legend.isEnabled = false
             setFitBars(true)
             axisRight.isEnabled = false
-            axisLeft.textColor = "#857669".toColorInt()
-            axisLeft.gridColor = "#E8DFD3".toColorInt()
+            axisLeft.textColor = "#66786E".toColorInt()
+            axisLeft.gridColor = "#E1E9E2".toColorInt()
             xAxis.apply {
                 valueFormatter = IndexAxisValueFormatter(labels)
                 position = XAxis.XAxisPosition.BOTTOM
                 granularity = 1f
                 setDrawGridLines(false)
-                textColor = "#231A14".toColorInt()
-                textSize = 11f
+                textColor = "#14231D".toColorInt()
+                textSize = 12f
             }
             if (!chartsAnimatedOnce) {
                 animateY(500)
@@ -649,11 +648,11 @@ class OwnerFragment : Fragment(R.layout.fragment_owner) {
         val pieColors = mutableListOf<Int>()
         if (cashRev > 0.0) {
             pieEntries.add(PieEntry(cashRev.toFloat(), "Cash"))
-            pieColors.add("#2E221B".toColorInt())
+            pieColors.add("#0F5A41".toColorInt())
         }
         if (easypaisaRev > 0.0) {
             pieEntries.add(PieEntry(easypaisaRev.toFloat(), "Easypaisa"))
-            pieColors.add("#276749".toColorInt())
+            pieColors.add("#1B7A4B".toColorInt())
         }
 
         if (pieEntries.isEmpty()) {
@@ -677,7 +676,7 @@ class OwnerFragment : Fragment(R.layout.fragment_owner) {
                 holeRadius = 54f
                 setHoleColor("#FFFFFF".toColorInt())
                 centerText = "Total\nPKR ${String.format(Locale.US, "%,.0f", totalRev)}"
-                setCenterTextColor("#231A14".toColorInt())
+                setCenterTextColor("#14231D".toColorInt())
                 setCenterTextSize(12f)
                 setEntryLabelColor(Color.WHITE)
                 if (!chartsAnimatedOnce) {
@@ -744,7 +743,24 @@ class OwnerFragment : Fragment(R.layout.fragment_owner) {
             return
         }
 
-        for (item in items) {
+        // One category at a time keeps this quick with the full menu.
+        val categories = (MenuCatalog.categories + items.map { it.category }).distinct()
+        binding.menuListContainer.addView(Spinner(requireContext()).apply {
+            adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, categories)
+            setSelection(categories.indexOf(menuCategory).coerceAtLeast(0))
+            minimumHeight = dp(48)
+            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                    if (categories[position] == menuCategory) return
+                    menuCategory = categories[position]
+                    post { if (_binding != null) updateMenuManagementUI(currentMenu) }
+                }
+
+                override fun onNothingSelected(parent: AdapterView<*>?) {}
+            }
+        })
+
+        for (item in items.filter { it.category == menuCategory }) {
             val row = LinearLayout(requireContext()).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(0, dp(8), 0, dp(8))
@@ -754,8 +770,9 @@ class OwnerFragment : Fragment(R.layout.fragment_owner) {
                 gravity = Gravity.CENTER_VERTICAL
             }
             val thumb = ImageView(requireContext()).apply {
-                setImageResource(getDrawableId(item.imageResName))
-                layoutParams = LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(10) }
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                com.baithakcafe.app.ui.components.FoodPhotos.show(this, item)
+                layoutParams = LinearLayout.LayoutParams(dp(56), dp(42)).apply { marginEnd = dp(10) }
             }
             val info = LinearLayout(requireContext()).apply {
                 orientation = LinearLayout.VERTICAL
@@ -770,7 +787,7 @@ class OwnerFragment : Fragment(R.layout.fragment_owner) {
             info.addView(TextView(requireContext()).apply {
                 text = "${item.category} • ${if (item.isAvailable) "Available" else "HIDDEN / OUT OF STOCK"}"
                 setTextColor(requireContext().getColor(if (item.isAvailable) R.color.cafe_success else R.color.cafe_error))
-                textSize = 11.5f
+                textSize = 12f
             })
             top.addView(thumb)
             top.addView(info)
@@ -780,7 +797,7 @@ class OwnerFragment : Fragment(R.layout.fragment_owner) {
                 setPadding(0, dp(6), 0, 0)
             }
             btns.addView(smallOutlinedBtn(if (item.isAvailable) "Mark Out" else "Mark Live") {
-                DashboardRepository.toggleMenuItemAvailability(item.id, !item.isAvailable, item.name, onSuccess = {
+                DashboardRepository.toggleMenuItemAvailability(item, !item.isAvailable, onSuccess = {
                     if (isAdded) Toast.makeText(requireContext(), "Updated availability for ${item.name}", Toast.LENGTH_SHORT).show()
                 }, onFailure = { e ->
                     if (isAdded) Toast.makeText(requireContext(), "Error: $e", Toast.LENGTH_SHORT).show()
@@ -789,7 +806,7 @@ class OwnerFragment : Fragment(R.layout.fragment_owner) {
             btns.addView(smallOutlinedBtn("Edit", marginStartDp = 6) { showAddEditFoodItemDialog(item) })
             btns.addView(smallOutlinedBtn("Delete", marginStartDp = 6, colorRes = R.color.cafe_error) {
                 confirmDelete("Delete Menu Item", "Remove '${item.name}' from the live café menu?") {
-                    DashboardRepository.deleteMenuItem(item.id, onSuccess = {
+                    DashboardRepository.deleteMenuItem(item, onSuccess = {
                         if (isAdded) Toast.makeText(requireContext(), "Deleted ${item.name}", Toast.LENGTH_SHORT).show()
                     }, onFailure = { e ->
                         if (isAdded) Toast.makeText(requireContext(), "Error: $e", Toast.LENGTH_SHORT).show()
@@ -828,7 +845,7 @@ class OwnerFragment : Fragment(R.layout.fragment_owner) {
             row.addView(TextView(requireContext()).apply {
                 text = "${formatPkr(exp.amount)} • Vendor: ${exp.vendorName.ifEmpty { "N/A" }} • ${DashboardRepository.formatKarachiTime(exp.dateRecorded, "dd MMM yyyy")} (by ${exp.recordedBy})"
                 setTextColor(requireContext().getColor(R.color.muted_text))
-                textSize = 11.5f
+                textSize = 12f
             })
             val btns = LinearLayout(requireContext()).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -938,7 +955,7 @@ class OwnerFragment : Fragment(R.layout.fragment_owner) {
             row.addView(TextView(requireContext()).apply {
                 text = "Monthly: ${formatPkr(sal.monthlySalary)} | Paid: ${formatPkr(sal.amountPaid)} | Due: ${formatPkr(sal.remainingBalance)}"
                 setTextColor(requireContext().getColor(statusColor))
-                textSize = 11.5f
+                textSize = 12f
             })
 
             val btns = LinearLayout(requireContext()).apply {
@@ -1006,7 +1023,7 @@ class OwnerFragment : Fragment(R.layout.fragment_owner) {
             binding.activityMonitorContainer.addView(TextView(requireContext()).apply {
                 text = "• [${role.uppercase()}] $actor: $details • ${DashboardRepository.formatKarachiTime(ts)}"
                 setTextColor(requireContext().getColor(R.color.main_text))
-                textSize = 11.5f
+                textSize = 12f
                 setPadding(0, dp(3), 0, dp(3))
             })
         }
@@ -1040,7 +1057,7 @@ class OwnerFragment : Fragment(R.layout.fragment_owner) {
             row.addView(TextView(requireContext()).apply {
                 text = "${staff.email} • ${staff.accountStatus.uppercase()}"
                 setTextColor(requireContext().getColor(if (isActive) R.color.cafe_success else R.color.cafe_error))
-                textSize = 11.5f
+                textSize = 12f
             })
 
             val btns1 = LinearLayout(requireContext()).apply {
@@ -1138,7 +1155,7 @@ class OwnerFragment : Fragment(R.layout.fragment_owner) {
 
     private fun showAddEditFoodItemDialog(existing: MenuItem?) {
         val layout = paddedDialogLayout()
-        val categories = arrayOf("Tea and Coffee", "Breakfast", "Sandwiches", "Burgers", "Snacks", "Desserts", "Cold Drinks", "Special Items")
+        val categories = MenuCatalog.categories.toTypedArray()
 
         val nameEt = EditText(requireContext()).apply {
             hint = "Dish Name"
@@ -1634,6 +1651,59 @@ class OwnerFragment : Fragment(R.layout.fragment_owner) {
             .show()
     }
 
+    /** Creates one login per role in a single step, using a password the owner types here. */
+    private fun showTeamLoginsDialog() {
+        val team = listOf(
+            Triple("owner@gmail.com", "Baithak Owner", "owner"),
+            Triple("manager@gmail.com", "Baithak Manager", "manager"),
+            Triple("cashier@gmail.com", "Baithak Cashier", "cashier"),
+            Triple("kitchen@gmail.com", "Baithak Kitchen", "kitchen"),
+            Triple("user@gmail.com", "Baithak Customer", "customer")
+        )
+        val layout = paddedDialogLayout()
+        val passwordEt = EditText(requireContext()).apply {
+            hint = "Password for all five (min 6 characters)"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        layout.addView(passwordEt)
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Set up team logins")
+            .setMessage(team.joinToString("\n") { it.first })
+            .setView(layout)
+            .setPositiveButton("Create logins") { _, _ ->
+                val password = passwordEt.text.toString()
+                if (password.length < 6) {
+                    Toast.makeText(requireContext(), "Use at least 6 characters", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                binding.teamLoginsButton.isEnabled = false
+                createTeamLogins(requireContext().applicationContext, team, password, emptyList())
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun createTeamLogins(app: Context, remaining: List<Triple<String, String, String>>, password: String, problems: List<String>) {
+        val next = remaining.firstOrNull()
+        if (next == null) {
+            if (!isAdded || _binding == null) return
+            binding.teamLoginsButton.isEnabled = true
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle(if (problems.isEmpty()) "All five logins are ready" else "Some logins need attention")
+                .setMessage(problems.joinToString("\n\n").ifEmpty { "Your team can log in now." })
+                .setPositiveButton("OK", null)
+                .show()
+            return
+        }
+        val (email, name, role) = next
+        AuthManager.createEmployeeAccount(
+            context = app, name = name, email = email, password = password, role = role,
+            kitchenDesignation = if (role == "kitchen") "Head Chef" else "",
+            onSuccess = { createTeamLogins(app, remaining.drop(1), password, problems) },
+            onFailure = { e -> createTeamLogins(app, remaining.drop(1), password, problems + "$email: $e") }
+        )
+    }
+
     private fun showEditEmployeeRoleDialog(staff: User) {
         val layout = paddedDialogLayout()
         val roles = arrayOf("owner", "manager", "cashier", "kitchen")
@@ -1761,7 +1831,7 @@ class OwnerFragment : Fragment(R.layout.fragment_owner) {
         com.google.android.material.R.attr.materialButtonOutlinedStyle
     ).apply {
         text = label
-        textSize = 11f
+        textSize = 12f
         isAllCaps = false
         insetTop = 0
         insetBottom = 0
@@ -1775,18 +1845,7 @@ class OwnerFragment : Fragment(R.layout.fragment_owner) {
         setOnClickListener { onClick() }
     }
 
-    private fun getDrawableId(resName: String): Int = when (resName) {
-        "ic_food_chai" -> R.drawable.ic_food_chai
-        "ic_food_coffee" -> R.drawable.ic_food_coffee
-        "ic_food_halwa_puri" -> R.drawable.ic_food_halwa_puri
-        "ic_food_club_sandwich" -> R.drawable.ic_food_club_sandwich
-        "ic_food_burger" -> R.drawable.ic_food_burger
-        "ic_food_samosa" -> R.drawable.ic_food_samosa
-        "ic_food_lava_cake" -> R.drawable.ic_food_lava_cake
-        "ic_food_cold_drink" -> R.drawable.ic_food_cold_drink
-        "ic_food_biryani" -> R.drawable.ic_food_biryani
-        else -> R.drawable.ic_baithak_logo
-    }
+    private fun getDrawableId(resName: String): Int = CafeUiHelper.getFoodDrawableId(resName)
 
     override fun onDestroyView() {
         ordersListener?.remove()

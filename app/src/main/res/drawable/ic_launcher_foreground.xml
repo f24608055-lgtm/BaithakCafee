@@ -9,43 +9,43 @@
         android:fillColor="#00000000"
         android:pathData="M54,54m-31,0a31,31 0,1 1,62 0a31,31 0,1 1,-62 0"
         android:strokeWidth="1.6"
-        android:strokeColor="#B88A44" />
+        android:strokeColor="#F7A81B" />
     <!-- Steam wisps -->
     <path
         android:fillColor="#00000000"
         android:pathData="M45,42 C43,38 47,34 45,30"
         android:strokeWidth="2.4"
-        android:strokeColor="#E8C991"
+        android:strokeColor="#FFD98A"
         android:strokeLineCap="round" />
     <path
         android:fillColor="#00000000"
         android:pathData="M54,40 C52,35 56,31 54,26"
         android:strokeWidth="2.6"
-        android:strokeColor="#F5EFE6"
+        android:strokeColor="#FFFFFF"
         android:strokeLineCap="round" />
     <path
         android:fillColor="#00000000"
         android:pathData="M63,42 C61,38 65,34 63,30"
         android:strokeWidth="2.4"
-        android:strokeColor="#E8C991"
+        android:strokeColor="#FFD98A"
         android:strokeLineCap="round" />
     <!-- Cup handle -->
     <path
         android:fillColor="#00000000"
         android:pathData="M68,49 C74.5,49 74.5,60 66.5,61"
         android:strokeWidth="3.2"
-        android:strokeColor="#E8C991"
+        android:strokeColor="#FFD98A"
         android:strokeLineCap="round" />
     <!-- Cup body -->
     <path
-        android:fillColor="#F5EFE6"
+        android:fillColor="#FFFFFF"
         android:pathData="M37,46 L69,46 L67.2,58.5 C66.2,64.8 60.8,69 53,69 C45.2,69 39.8,64.8 38.8,58.5 Z" />
     <!-- Cup rim accent -->
     <path
-        android:fillColor="#B88A44"
+        android:fillColor="#F7A81B"
         android:pathData="M36,46 C36,44.7 37,44 38.5,44 L67.5,44 C69,44 70,44.7 70,46 C70,47 69,47.6 67.5,47.6 L38.5,47.6 C37,47.6 36,47 36,46 Z" />
     <!-- Saucer -->
     <path
-        android:fillColor="#E8C991"
+        android:fillColor="#FFD98A"
         android:pathData="M31,72 C31,70.8 32.2,70 34,70 L72,70 C73.8,70 75,70.8 75,72 C75,74.2 66.5,76.5 53,76.5 C39.5,76.5 31,74.2 31,72 Z" />
 </vector>

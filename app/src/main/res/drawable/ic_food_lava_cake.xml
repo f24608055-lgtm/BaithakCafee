@@ -1,16 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="96dp"
     android:height="96dp"
     android:viewportWidth="96"
     android:viewportHeight="96">
-  <!-- Lava Cake 3D Vector -->
-  <path
-      android:fillColor="#302720"
-      android:pathData="M24,36 L72,36 L66,76 L30,76 Z" />
-  <path
-      android:fillColor="#817568"
-      android:pathData="M20,32 C20,24 76,24 76,32 C76,40 20,40 20,32 Z" />
-  <path
-      android:fillColor="#302720"
-      android:pathData="M42,32 C42,48 54,48 54,32 Z" />
+    <path android:fillColor="#2114231D" android:pathData="M17,85a31,4 0,1 1,62 0a31,4 0,1 1,-62 0Z" />
+    <path android:fillColor="#D3DDD6" android:pathData="M8,79a40,11 0,1 1,80 0a40,11 0,1 1,-80 0Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M8,76a40,11 0,1 1,80 0a40,11 0,1 1,-80 0Z" />
+    <path android:fillColor="#EDF2EC" android:pathData="M16,75.5a32,7.5 0,1 1,64 0a32,7.5 0,1 1,-64 0Z" />
+    <path android:fillColor="#5A2C17" android:pathData="M24,44 Q24,34 48,34 Q72,34 72,44 L74,70 Q48,80 22,70Z" />
+    <path android:fillColor="#73391E" android:pathData="M24,43a24,8 0,1 1,48 0a24,8 0,1 1,-48 0Z" />
+    <path android:fillColor="#2E130A" android:pathData="M38,42 Q48,36 60,42 L62,58 Q64,72 74,72 Q60,80 44,76 Q50,66 44,60 Q40,54 38,42Z" />
+    <path android:strokeColor="#8A5236" android:strokeWidth="2.4" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M44,45 Q46,54 49,60" />
+    <path android:fillColor="#FFFFFF" android:pathData="M39,30a9,8 0,1 1,18 0a9,8 0,1 1,-18 0Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M42,28a3,2.4 0,1 1,6 0a3,2.4 0,1 1,-6 0Z" />
+    <path android:fillColor="#D8223C" android:pathData="M54.6,33a4.4,4.4 0,1 1,8.8 0a4.4,4.4 0,1 1,-8.8 0Z" />
+    <path android:fillColor="#3F9A3A" android:pathData="M53,24 Q58,18 62,24 Q58,28 53,24Z" />
 </vector>

@@ -1,5 +1,6 @@
 package com.baithakcafe.app.data.models
 
+// @JvmField: Firestore maps an `isX` getter to a field named `x`, so without it these flags never load back.
 data class MenuItem(
     val id: String = "",
     val name: String = "",
@@ -9,6 +10,7 @@ data class MenuItem(
     val ingredients: String = "",
     val imageResName: String = "ic_launcher_foreground",
     val model3dUrl: String = "",
-    val is3dAvailable: Boolean = true,
-    val isAvailable: Boolean = true
+    @JvmField val is3dAvailable: Boolean = true,
+    @JvmField val isAvailable: Boolean = true,
+    @JvmField val isDeleted: Boolean = false
 )

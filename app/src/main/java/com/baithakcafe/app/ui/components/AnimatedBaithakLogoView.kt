@@ -41,11 +41,11 @@ class AnimatedBaithakLogoView @JvmOverloads constructor(
 
     private val animators = mutableListOf<ValueAnimator>()
 
-    private val goldColor = Color.parseColor("#C6974F")
-    private val goldSoft = Color.parseColor("#E8C991")
-    private val creamColor = Color.parseColor("#F5EFE6")
-    private val espressoMid = Color.parseColor("#302720")
-    private val espressoDeep = Color.parseColor("#241C16")
+    private val goldColor = Color.parseColor("#F7A81B")
+    private val goldSoft = Color.parseColor("#FFD98A")
+    private val creamColor = Color.parseColor("#FFFFFF")
+    private val espressoMid = Color.parseColor("#0B4432")
+    private val espressoDeep = Color.parseColor("#07301F")
 
     private val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL

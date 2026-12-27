@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.BaithakCafe" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/cafe_primary</item>
+        <item name="colorOnPrimary">@color/cafe_on_primary</item>
+        <item name="colorPrimaryContainer">@color/cafe_surface_tint</item>
+        <item name="colorOnPrimaryContainer">@color/cafe_primary_variant</item>
+        <item name="colorSecondary">@color/cafe_gold</item>
+        <item name="colorOnSecondary">@color/main_text</item>
+        <item name="colorSecondaryContainer">@color/cafe_gold_soft</item>
+        <item name="colorOnSecondaryContainer">@color/main_text</item>
+        <item name="colorError">@color/cafe_error</item>
+        <item name="android:colorBackground">@color/cafe_background</item>
+        <item name="colorSurface">@color/card_background</item>
+        <item name="colorOnSurface">@color/main_text</item>
+        <item name="colorOnSurfaceVariant">@color/secondary_text</item>
+        <item name="colorSurfaceContainerLowest">@color/card_background</item>
+        <item name="colorSurfaceContainerLow">@color/card_background</item>
+        <item name="colorSurfaceContainer">@color/card_background</item>
+        <item name="colorSurfaceContainerHigh">@color/card_background</item>
+        <item name="colorSurfaceContainerHighest">@color/cafe_surface</item>
+        <item name="colorOutline">@color/border_subtle</item>
+        <item name="colorOutlineVariant">@color/divider_color</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@color/cafe_background</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowBackground">@color/cafe_primary</item>
+        <item name="materialButtonStyle">@style/Widget.BaithakCafe.Button</item>
+        <item name="materialButtonOutlinedStyle">@style/Widget.BaithakCafe.Button.Outlined</item>
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.BaithakCafe.Sheet</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.BaithakCafe.Dialog</item>
+        <!-- The app draws its own animated logo, so the system splash is only a matching colour. -->
+        <item name="android:windowSplashScreenBackground">@color/cafe_primary</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_blank</item>
+    </style>
+</resources>

@@ -1,9 +1,12 @@
 package com.baithakcafe.app.data.remote
 
 import android.content.Context
+import androidx.lifecycle.LiveData
+import androidx.lifecycle.MutableLiveData
 import com.baithakcafe.app.data.models.User
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
@@ -24,6 +27,26 @@ object AuthManager {
     @Volatile
     var cachedUser: User? = null
         private set
+
+    private val _session = MutableLiveData<User?>(null)
+
+    /** The signed-in, active user, or null while browsing without an account. */
+    val session: LiveData<User?> get() = _session
+
+    fun isStaff(user: User?): Boolean = user?.role in setOf("owner", "manager", "cashier", "kitchen")
+
+    /** Restores a saved sign-in in the background; never blocks or redirects the app. */
+    fun restoreSession(onReady: (User) -> Unit = {}) {
+        val uid = currentUid ?: return
+        fetchUserProfileResult(uid) { result ->
+            when {
+                result is ProfileResult.Found && !isAccountActive(result.user) -> logout()
+                result is ProfileResult.Found -> onReady(result.user)
+                result is ProfileResult.Missing && auth.currentUser?.isAnonymous == true ->
+                    cacheIfCurrent(User(uid = uid, name = "Guest", role = "customer"))
+            }
+        }
+    }
 
     val auth: FirebaseAuth
         get() = FirebaseAuth.getInstance()
@@ -62,6 +85,7 @@ object AuthManager {
     private fun cacheIfCurrent(user: User) {
         if (user.uid.isNotBlank() && user.uid == currentUid) {
             cachedUser = user
+            if (isAccountActive(user)) _session.value = user
         }
     }
 
@@ -345,10 +369,19 @@ object AuthManager {
         } catch (_: IllegalStateException) {
             val defaultOptions = FirebaseApp.getInstance().options
             FirebaseApp.initializeApp(context.applicationContext, defaultOptions, SECONDARY_APP_NAME)
+                .also { LocalBackend.useIfEnabled(it) }
         }
 
         val secondaryAuth = FirebaseAuth.getInstance(secondaryApp)
         secondaryAuth.createUserWithEmailAndPassword(email, password)
+            .continueWithTask { created ->
+                // The login may already exist (e.g. a half-finished setup): reuse it if the password matches.
+                if (created.exception is FirebaseAuthUserCollisionException) {
+                    secondaryAuth.signInWithEmailAndPassword(email, password)
+                } else {
+                    created
+                }
+            }
             .addOnCompleteListener { task ->
                 if (task.isSuccessful) {
                     val newUid = task.result?.user?.uid
@@ -499,6 +532,7 @@ object AuthManager {
 
     fun logout() {
         cachedUser = null
+        _session.value = null
         auth.signOut()
     }
 }

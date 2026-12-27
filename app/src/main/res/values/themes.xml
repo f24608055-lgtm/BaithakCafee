@@ -2,21 +2,66 @@
 <resources>
     <style name="Theme.BaithakCafe" parent="Theme.Material3.Light.NoActionBar">
         <item name="colorPrimary">@color/cafe_primary</item>
-        <item name="colorPrimaryVariant">@color/cafe_primary_variant</item>
         <item name="colorOnPrimary">@color/cafe_on_primary</item>
+        <item name="colorPrimaryContainer">@color/cafe_surface_tint</item>
+        <item name="colorOnPrimaryContainer">@color/cafe_primary_variant</item>
         <item name="colorSecondary">@color/cafe_gold</item>
-        <item name="colorSecondaryVariant">@color/cafe_gold_dark</item>
-        <item name="colorOnSecondary">@color/white</item>
-        <item name="android:statusBarColor">@color/cafe_background</item>
-        <item name="android:navigationBarColor">@color/cafe_background</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowBackground">@color/cafe_background</item>
+        <item name="colorOnSecondary">@color/main_text</item>
+        <item name="colorSecondaryContainer">@color/cafe_gold_soft</item>
+        <item name="colorOnSecondaryContainer">@color/main_text</item>
+        <item name="colorError">@color/cafe_error</item>
+        <item name="android:colorBackground">@color/cafe_background</item>
         <item name="colorSurface">@color/card_background</item>
         <item name="colorOnSurface">@color/main_text</item>
-        <item name="colorOutline">@color/divider_color</item>
+        <item name="colorOnSurfaceVariant">@color/secondary_text</item>
+        <item name="colorSurfaceContainerLowest">@color/card_background</item>
+        <item name="colorSurfaceContainerLow">@color/card_background</item>
+        <item name="colorSurfaceContainer">@color/card_background</item>
+        <item name="colorSurfaceContainerHigh">@color/card_background</item>
+        <item name="colorSurfaceContainerHighest">@color/cafe_surface</item>
+        <item name="colorOutline">@color/border_subtle</item>
+        <item name="colorOutlineVariant">@color/divider_color</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@color/cafe_background</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowBackground">@color/cafe_primary</item>
+        <item name="materialButtonStyle">@style/Widget.BaithakCafe.Button</item>
+        <item name="materialButtonOutlinedStyle">@style/Widget.BaithakCafe.Button.Outlined</item>
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.BaithakCafe.Sheet</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.BaithakCafe.Dialog</item>
     </style>
 
-    <style name="Theme.BaithakCafe.Splash" parent="Theme.BaithakCafe">
-        <item name="android:windowBackground">@color/cafe_dark_bg</item>
+    <style name="ThemeOverlay.BaithakCafe.Sheet" parent="ThemeOverlay.Material3.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/Widget.BaithakCafe.Sheet</item>
+        <item name="android:windowAnimationStyle">@style/Animation.BaithakCafe.Sheet</item>
+    </style>
+
+    <style name="Widget.BaithakCafe.Sheet" parent="Widget.Material3.BottomSheet.Modal">
+        <item name="backgroundTint">@color/card_background</item>
+        <item name="shapeAppearance">@style/Shape.BaithakCafe.Sheet</item>
+        <item name="android:maxWidth">640dp</item>
+        <item name="paddingBottomSystemWindowInsets">false</item>
+    </style>
+
+    <style name="Shape.BaithakCafe.Sheet" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSizeTopLeft">28dp</item>
+        <item name="cornerSizeTopRight">28dp</item>
+        <item name="cornerSizeBottomLeft">0dp</item>
+        <item name="cornerSizeBottomRight">0dp</item>
+    </style>
+
+    <style name="Animation.BaithakCafe.Sheet" parent="android:Animation">
+        <item name="android:windowEnterAnimation">@anim/sheet_in</item>
+        <item name="android:windowExitAnimation">@anim/sheet_out</item>
+    </style>
+
+    <style name="ThemeOverlay.BaithakCafe.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="android:windowAnimationStyle">@style/Animation.BaithakCafe.Dialog</item>
+    </style>
+
+    <style name="Animation.BaithakCafe.Dialog" parent="android:Animation">
+        <item name="android:windowEnterAnimation">@anim/dialog_in</item>
+        <item name="android:windowExitAnimation">@anim/dialog_out</item>
     </style>
 </resources>

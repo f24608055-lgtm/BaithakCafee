@@ -1,0 +1,15 @@
+{
+  "project_info": { "project_number": "100000000000", "project_id": "demo-baithak", "storage_bucket": "demo-baithak.appspot.com" },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:100000000000:android:0000000000000000000000",
+        "android_client_info": { "package_name": "com.baithakcafe.app.localtest" }
+      },
+      "oauth_client": [],
+      "api_key": [ { "current_key": "fake-key-for-local-emulator" } ],
+      "services": { "appinvite_service": { "other_platform_oauth_client": [] } }
+    }
+  ],
+  "configuration_version": "1"
+}

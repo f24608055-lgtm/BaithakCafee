@@ -1,43 +1,50 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Baithak Café Warm Parchment & Espresso Design System -->
-    <color name="cafe_background">#FAF7F2</color>
+    <!-- Baithak palette: chai-stall green, marigold, rose. -->
+    <color name="cafe_background">#F5F8F3</color>
     <color name="card_background">#FFFFFF</color>
     <color name="card_surface_elevated">#FFFFFF</color>
-    <color name="cafe_surface">#F3ECE1</color>
-    <color name="cafe_surface_tint">#EFE6D8</color>
-    <color name="input_background">#F3ECE1</color>
-    <color name="divider_color">#E8DFD3</color>
-    <color name="border_subtle">#E4DACB</color>
-
-    <!-- Typography Ink Hierarchy -->
-    <color name="main_text">#231A14</color>
-    <color name="secondary_text">#5E5045</color>
-    <color name="muted_text">#857669</color>
-    <color name="disabled_elements">#BFB2A3</color>
-
-    <!-- Primary Brand Colors -->
-    <color name="cafe_primary">#2E221B</color>
-    <color name="cafe_primary_variant">#47362C</color>
-    <color name="cafe_dark_bg">#1E1611</color>
-    <color name="cafe_gold">#B5843B</color>
-    <color name="cafe_gold_dark">#8E6324</color>
-    <color name="cafe_gold_soft">#F5EBD9</color>
-    <color name="cafe_gold_border">#E2CCA8</color>
-    <color name="cafe_on_primary">#FAF7F2</color>
-    <color name="cafe_on_surface">#231A14</color>
-
-    <!-- Semantic Status Colors (Toned for Warm Parchment) -->
-    <color name="cafe_success">#276749</color>
-    <color name="cafe_success_bg">#E6F2EC</color>
-    <color name="cafe_warning">#A86212</color>
-    <color name="cafe_warning_bg">#FBF0DF</color>
-    <color name="cafe_error">#A8382B</color>
-    <color name="cafe_error_bg">#FAE7E5</color>
-    <color name="cafe_info">#2B5B78</color>
-    <color name="cafe_info_bg">#E4EFF5</color>
-
-    <!-- Utility Colors -->
+    <color name="cafe_surface">#E9F1EA</color>
+    <color name="cafe_surface_tint">#DCE9DF</color>
+    <color name="input_background">#F5F8F3</color>
+    <color name="divider_color">#E1E9E2</color>
+    <color name="border_subtle">#CFDBD2</color>
+    <color name="main_text">#14231D</color>
+    <color name="secondary_text">#45574E</color>
+    <color name="muted_text">#66786E</color>
+    <color name="disabled_elements">#A9B7AF</color>
+    <color name="cafe_primary">#0F5A41</color>
+    <color name="cafe_primary_variant">#0B4432</color>
+    <color name="cafe_dark_bg">#0B4432</color>
+    <color name="cafe_gold">#F7A81B</color>
+    <color name="cafe_gold_dark">#8A5A00</color>
+    <color name="cafe_gold_soft">#FFEFCF</color>
+    <color name="cafe_gold_border">#FBD68B</color>
+    <color name="cafe_on_primary">#FFFFFF</color>
+    <color name="cafe_on_surface">#14231D</color>
+    <color name="cafe_rose">#C92C62</color>
+    <color name="cafe_rose_soft">#FBE0EA</color>
+    <color name="header_subtle">#BFDDCF</color>
+    <color name="header_field">#1B6D51</color>
+    <color name="cafe_success">#1B7A4B</color>
+    <color name="cafe_success_bg">#DDF3E6</color>
+    <color name="cafe_warning">#96590A</color>
+    <color name="cafe_warning_bg">#FFEFCF</color>
+    <color name="cafe_error">#BF2F2A</color>
+    <color name="cafe_error_bg">#FCE3E1</color>
+    <color name="cafe_info">#1D5F8A</color>
+    <color name="cafe_info_bg">#DDEEF8</color>
+    <color name="tint_tea">#FFE0AE</color>
+    <color name="tint_breakfast">#FFD6BF</color>
+    <color name="tint_sandwich">#DCEBC2</color>
+    <color name="tint_burger">#FFD0C7</color>
+    <color name="tint_pizza">#FFE39B</color>
+    <color name="tint_bbq">#F9CFB8</color>
+    <color name="tint_roll">#D8E9C4</color>
+    <color name="tint_snack">#FFDDA6</color>
+    <color name="tint_special">#FAD3DF</color>
+    <color name="tint_dessert">#F3D4EC</color>
+    <color name="tint_cold">#C8EADF</color>
     <color name="white">#FFFFFF</color>
     <color name="black">#000000</color>
     <color name="transparent">#00000000</color>

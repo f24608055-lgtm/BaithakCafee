@@ -1,6 +1,7 @@
 package com.baithakcafe.app.data.remote
 
 import android.util.Log
+import com.baithakcafe.app.data.MenuCatalog
 import com.baithakcafe.app.data.models.AttendanceRecord
 import com.baithakcafe.app.data.models.Expense
 import com.baithakcafe.app.data.models.FinancialSummary
@@ -51,105 +52,9 @@ object DashboardRepository {
     fun formatKarachiTime(timestamp: Long, pattern: String = "hh:mm a, dd MMM"): String =
         SimpleDateFormat(pattern, Locale.getDefault()).apply { timeZone = karachiTz }.format(Date(timestamp))
 
+    /** Fills kitchen staff, inventory, vendors and salaries on a new database. The menu ships with the app ([MenuCatalog]). */
     fun seedDefaultDataIfEmpty(onComplete: () -> Unit = {}) {
-        db.collection("menu_items").get().addOnSuccessListener { snapshot ->
-            if (snapshot.isEmpty) {
-                val sampleMenu = listOf(
-                    MenuItem(
-                        id = "m1",
-                        name = "Special Kadak Doodh Patti",
-                        category = "Tea and Coffee",
-                        price = 140.0,
-                        description = "Traditional slow-brewed cardamom tea",
-                        ingredients = "Black tea leaves, Whole milk, Green cardamom, Sugar",
-                        imageResName = "ic_food_chai",
-                        is3dAvailable = true,
-                        isAvailable = true
-                    ),
-                    MenuItem(
-                        id = "m2",
-                        name = "Desi Halwa Puri Chana",
-                        category = "Breakfast",
-                        price = 320.0,
-                        description = "Crispy puri served with suji halwa and spiced chickpea curry",
-                        ingredients = "Semolina, Wheat flour, Chickpeas, Desi ghee, Spices",
-                        imageResName = "ic_food_halwa_puri",
-                        is3dAvailable = true,
-                        isAvailable = true
-                    ),
-                    MenuItem(
-                        id = "m3",
-                        name = "Grilled Chicken Club Sandwich",
-                        category = "Sandwiches",
-                        price = 420.0,
-                        description = "Triple decker sandwich with grilled chicken, egg and cheese",
-                        ingredients = "Toasted bread, Chicken breast, Fried egg, Cheddar cheese, Mayo",
-                        imageResName = "ic_food_club_sandwich",
-                        is3dAvailable = true,
-                        isAvailable = true
-                    ),
-                    MenuItem(
-                        id = "m4",
-                        name = "Crispy Zinger Crunch Burger",
-                        category = "Burgers",
-                        price = 480.0,
-                        description = "Crispy fried chicken fillet topped with chili mayo and lettuce",
-                        ingredients = "Sesame bun, Fried chicken thigh, Iceberg lettuce, Spicy mayo",
-                        imageResName = "ic_food_burger",
-                        is3dAvailable = true,
-                        isAvailable = true
-                    ),
-                    MenuItem(
-                        id = "m5",
-                        name = "Special Samosa Chaat",
-                        category = "Snacks",
-                        price = 180.0,
-                        description = "Crushed samosas topped with yogurt, tamarind chutney & onions",
-                        ingredients = "Potato samosa, Sweet yogurt, Tamarind chutney, Chickpeas",
-                        imageResName = "ic_food_samosa",
-                        is3dAvailable = true,
-                        isAvailable = true
-                    ),
-                    MenuItem(
-                        id = "m6",
-                        name = "Molten Chocolate Lava Cake",
-                        category = "Desserts",
-                        price = 350.0,
-                        description = "Warm chocolate sponge with a rich flowing dark chocolate center",
-                        ingredients = "Cocoa, Dark chocolate, Butter, Flour, Vanilla bean",
-                        imageResName = "ic_food_lava_cake",
-                        is3dAvailable = true,
-                        isAvailable = true
-                    ),
-                    MenuItem(
-                        id = "m7",
-                        name = "Chilled Mint Margarita",
-                        category = "Cold Drinks",
-                        price = 220.0,
-                        description = "Refreshing blended fresh mint leaves, lemon & sparkling soda",
-                        ingredients = "Fresh mint, Lemon juice, Black salt, Sprite soda, Ice",
-                        imageResName = "ic_food_cold_drink",
-                        is3dAvailable = true,
-                        isAvailable = true
-                    ),
-                    MenuItem(
-                        id = "m8",
-                        name = "Baithak Special Dum Biryani",
-                        category = "Special Items",
-                        price = 550.0,
-                        description = "Authentic aromatic basmati rice cooked with marinated chicken",
-                        ingredients = "Basmati rice, Chicken, Saffron, Fried onions, Yogurt, Spices",
-                        imageResName = "ic_food_biryani",
-                        is3dAvailable = true,
-                        isAvailable = true
-                    )
-                )
-                for (item in sampleMenu) {
-                    db.collection("menu_items").document(item.id).set(item)
-                }
-            }
-
-            db.collection("users").get().addOnSuccessListener { userSnap ->
+        db.collection("users").get().addOnSuccessListener { userSnap ->
                 val users = userSnap.documents.mapNotNull { it.toObject(User::class.java) }
                 if (users.none { it.role == "kitchen" }) {
                     val kitchenStaff = listOf(
@@ -227,9 +132,6 @@ object DashboardRepository {
                     }.addOnFailureListener { onComplete() }
                 }.addOnFailureListener { onComplete() }
             }.addOnFailureListener { onComplete() }
-        }.addOnFailureListener {
-            onComplete()
-        }
     }
 
     // --- Notifications ---
@@ -327,6 +229,44 @@ object DashboardRepository {
                 RecipeIngredient("inv_oil", "Cooking oil", 0.05, "litres"),
                 RecipeIngredient("inv_pack", "Packaging materials", 1.0, "pieces")
             )
+            else -> recipeForDishType(MenuCatalog.items.firstOrNull { it.id == itemId }?.imageResName.orEmpty())
+        }
+    }
+
+    /** Typical raw-material use for standard dishes, by kind of dish. */
+    private fun recipeForDishType(image: String): List<RecipeIngredient> {
+        val tea = RecipeIngredient("inv_tea", "Tea", 0.015, "kg")
+        val coffee = RecipeIngredient("inv_coffee", "Coffee", 0.015, "kg")
+        val sugar = RecipeIngredient("inv_sugar", "Sugar", 0.02, "kg")
+        val cup = RecipeIngredient("inv_cups", "Disposable cups", 1.0, "pieces")
+        val pack = RecipeIngredient("inv_pack", "Packaging materials", 1.0, "pieces")
+        fun milk(q: Double) = RecipeIngredient("inv_milk", "Milk", q, "litres")
+        fun flour(q: Double) = RecipeIngredient("inv_flour", "Flour", q, "kg")
+        fun oil(q: Double) = RecipeIngredient("inv_oil", "Cooking oil", q, "litres")
+        fun butter(q: Double) = RecipeIngredient("inv_butter", "Butter", q, "kg")
+        fun bread(q: Double) = RecipeIngredient("inv_bread", "Bread", q, "loaves")
+        fun eggs(q: Double) = RecipeIngredient("inv_eggs", "Eggs", q, "pieces")
+        fun cheese(q: Double) = RecipeIngredient("inv_cheese", "Cheese slices", q, "pieces")
+        fun potatoes(q: Double) = RecipeIngredient("inv_potatoes", "Potatoes", q, "kg")
+        return when (image.removePrefix("ic_food_")) {
+            "chai" -> listOf(tea, milk(0.2), sugar, cup)
+            "green_tea" -> listOf(tea, cup)
+            "coffee", "cold_coffee" -> listOf(coffee, milk(0.2), sugar, cup)
+            "cold_drink", "orange_juice" -> listOf(sugar, cup)
+            "shake", "lassi" -> listOf(milk(0.25), sugar, cup)
+            "paratha", "naan" -> listOf(flour(0.12), oil(0.02))
+            "omelette" -> listOf(eggs(2.0), flour(0.12), oil(0.03))
+            "toast" -> listOf(bread(0.15), butter(0.02))
+            "pancakes" -> listOf(flour(0.12), eggs(1.0), milk(0.1), butter(0.02))
+            "club_sandwich", "panini" -> listOf(bread(0.15), cheese(1.0), pack)
+            "burger" -> listOf(bread(0.1), oil(0.03), pack)
+            "pizza" -> listOf(flour(0.25), cheese(4.0), oil(0.02), pack)
+            "fries" -> listOf(potatoes(0.2), oil(0.05), pack)
+            "loaded_fries" -> listOf(potatoes(0.2), oil(0.05), cheese(2.0), pack)
+            "samosa", "pakora" -> listOf(potatoes(0.12), flour(0.05), oil(0.04))
+            "roll" -> listOf(flour(0.1), oil(0.02), pack)
+            "lava_cake", "brownie" -> listOf(flour(0.08), butter(0.05), sugar, pack)
+            "ice_cream", "kheer", "gulab_jamun" -> listOf(milk(0.15), sugar)
             else -> emptyList()
         }
     }
@@ -464,38 +404,32 @@ object DashboardRepository {
         }
 
         db.runTransaction { transaction ->
-            for ((invId, pair) in ingredientTotals) {
-                val restoredQty = pair.second
-                val docRef = db.collection("inventory").document(invId)
-                val snapshot = transaction.get(docRef)
-                if (snapshot.exists()) {
-                    val invItem = snapshot.toObject(InventoryItem::class.java) ?: continue
-                    val newQty = roundQty(invItem.stockQuantity + restoredQty)
-                    val isLow = newQty <= invItem.reorderLevel
-                    transaction.update(
-                        docRef,
-                        mapOf(
-                            "stockQuantity" to newQty,
-                            "isLowStock" to isLow
-                        )
-                    )
-
-                    val txId = db.collection("inventory_transactions").document().id
-                    val invTx = InventoryTransaction(
-                        id = txId,
-                        itemId = invItem.id,
-                        itemName = invItem.itemName,
-                        changeAmount = restoredQty,
-                        newStockQuantity = newQty,
-                        unit = invItem.unit,
-                        type = "Restoration",
-                        orderId = order.orderId,
-                        actorName = actorName,
-                        supplierName = invItem.supplierName,
-                        timestamp = System.currentTimeMillis()
-                    )
-                    transaction.set(db.collection("inventory_transactions").document(txId), invTx)
-                }
+            // Firestore transactions require every read to happen before the first write.
+            val stock = ingredientTotals.mapNotNull { (invId, pair) ->
+                transaction.get(db.collection("inventory").document(invId))
+                    .toObject(InventoryItem::class.java)?.let { it to pair.second }
+            }
+            for ((invItem, restoredQty) in stock) {
+                val newQty = roundQty(invItem.stockQuantity + restoredQty)
+                transaction.update(
+                    db.collection("inventory").document(invItem.id),
+                    mapOf("stockQuantity" to newQty, "isLowStock" to (newQty <= invItem.reorderLevel))
+                )
+                val txId = db.collection("inventory_transactions").document().id
+                val invTx = InventoryTransaction(
+                    id = txId,
+                    itemId = invItem.id,
+                    itemName = invItem.itemName,
+                    changeAmount = restoredQty,
+                    newStockQuantity = newQty,
+                    unit = invItem.unit,
+                    type = "Restoration",
+                    orderId = order.orderId,
+                    actorName = actorName,
+                    supplierName = invItem.supplierName,
+                    timestamp = System.currentTimeMillis()
+                )
+                transaction.set(db.collection("inventory_transactions").document(txId), invTx)
             }
         }.addOnSuccessListener {
             logActivity("Inventory Restored", actorName, "manager", "Restored stock for cancelled Order #${order.orderId.takeLast(6)}")
@@ -966,55 +900,16 @@ object DashboardRepository {
 
     // --- Menu Items ---
 
-    fun observeMenuItems(category: String = "All", searchQuery: String = "", onData: (List<MenuItem>) -> Unit): ListenerRegistration {
+    /** Emits the standard menu at once, then again with the owner's saved changes. */
+    fun observeMenuItems(onData: (List<MenuItem>) -> Unit): ListenerRegistration {
+        onData(MenuCatalog.items)
         return db.collection("menu_items").addSnapshotListener { snapshot, error ->
             if (error != null) {
                 Log.w(TAG, "observeMenuItems error: ${error.localizedMessage}")
-                onData(emptyList())
                 return@addSnapshotListener
             }
-            var items = snapshot?.documents?.mapNotNull { it.toObject(MenuItem::class.java) } ?: emptyList()
-
-            if (items.isEmpty()) {
-                items = listOf(
-                    MenuItem(id = "m1", name = "Milk Tea", category = "Tea and Coffee", price = 140.0, description = "Traditional brewed tea with whole milk and cardamom", ingredients = "Tea, Milk, Cardamom", imageResName = "ic_food_chai", model3dUrl = "", is3dAvailable = true, isAvailable = true),
-                    MenuItem(id = "m2", name = "Green Tea", category = "Tea and Coffee", price = 120.0, description = "Soothing green tea infusion", ingredients = "Green tea leaves, Water", imageResName = "ic_food_chai", model3dUrl = "", is3dAvailable = false, isAvailable = true),
-                    MenuItem(id = "m3", name = "Black Coffee", category = "Tea and Coffee", price = 200.0, description = "Rich freshly brewed black coffee", ingredients = "Coffee beans, Water", imageResName = "ic_food_coffee", model3dUrl = "", is3dAvailable = true, isAvailable = true),
-                    MenuItem(id = "m4", name = "White Coffee", category = "Tea and Coffee", price = 250.0, description = "Smooth coffee with steamed milk", ingredients = "Coffee, Milk", imageResName = "ic_food_coffee", model3dUrl = "", is3dAvailable = true, isAvailable = true),
-                    MenuItem(id = "m5", name = "Simple Fries", category = "Snacks", price = 200.0, description = "Crispy golden French fries with salt", ingredients = "Potatoes, Oil, Salt", imageResName = "ic_food_samosa", model3dUrl = "", is3dAvailable = true, isAvailable = true),
-                    MenuItem(id = "m6", name = "Loaded Fries", category = "Snacks", price = 350.0, description = "Fries topped with cheese, jalapenos and special sauce", ingredients = "Potatoes, Cheese, Jalapenos, Sauce", imageResName = "ic_food_samosa", model3dUrl = "", is3dAvailable = true, isAvailable = true),
-                    MenuItem(id = "m7", name = "Mushroom Fries", category = "Snacks", price = 400.0, description = "Crispy fries tossed in creamy mushroom sauce", ingredients = "Potatoes, Mushrooms, Cream, Spices", imageResName = "ic_food_samosa", model3dUrl = "", is3dAvailable = true, isAvailable = true),
-                    MenuItem(id = "m8", name = "Zinger Crunch Burger", category = "Burgers", price = 480.0, description = "Crispy fried chicken fillet with spicy mayo and lettuce", ingredients = "Bun, Chicken thigh, Lettuce, Mayo", imageResName = "ic_food_burger", model3dUrl = "", is3dAvailable = true, isAvailable = true),
-                    MenuItem(id = "m9", name = "Classic Beef Burger", category = "Burgers", price = 520.0, description = "Juicy beef patty with cheese and signature sauce", ingredients = "Bun, Beef patty, Cheese, Sauce", imageResName = "ic_food_burger", model3dUrl = "", is3dAvailable = true, isAvailable = true),
-                    MenuItem(id = "m10", name = "Jalapeno Cheese Burger", category = "Burgers", price = 550.0, description = "Spicy burger packed with melted cheese and jalapenos", ingredients = "Bun, Patty, Jalapenos, Cheese", imageResName = "ic_food_burger", model3dUrl = "", is3dAvailable = true, isAvailable = true),
-                    MenuItem(id = "m11", name = "Grilled Chicken Club Sandwich", category = "Sandwiches", price = 420.0, description = "Triple decker sandwich with chicken, egg and cheese", ingredients = "Bread, Chicken, Egg, Cheese", imageResName = "ic_food_club_sandwich", model3dUrl = "", is3dAvailable = true, isAvailable = true),
-                    MenuItem(id = "m12", name = "Toasted Panini Sandwich", category = "Sandwiches", price = 380.0, description = "Pressed panini with smoked chicken and cheese", ingredients = "Panini bread, Smoked chicken, Cheese", imageResName = "ic_food_club_sandwich", model3dUrl = "", is3dAvailable = true, isAvailable = true),
-                    MenuItem(id = "m13", name = "Cheese Veggie Sandwich", category = "Sandwiches", price = 320.0, description = "Grilled sandwich with fresh vegetables and melted cheese", ingredients = "Bread, Vegetables, Cheese", imageResName = "ic_food_club_sandwich", model3dUrl = "", is3dAvailable = true, isAvailable = true),
-                    MenuItem(id = "m14", name = "Molten Chocolate Lava Cake", category = "Desserts", price = 350.0, description = "Warm chocolate sponge with flowing dark chocolate center", ingredients = "Cocoa, Chocolate, Butter, Flour", imageResName = "ic_food_lava_cake", model3dUrl = "", is3dAvailable = true, isAvailable = true),
-                    MenuItem(id = "m15", name = "Vanilla Ice Cream Scoop", category = "Desserts", price = 180.0, description = "Classic creamy vanilla ice cream", ingredients = "Milk, Cream, Vanilla bean", imageResName = "ic_food_lava_cake", model3dUrl = "", is3dAvailable = false, isAvailable = true),
-                    MenuItem(id = "m16", name = "Fudge Brownie", category = "Desserts", price = 250.0, description = "Rich and gooey chocolate fudge brownie", ingredients = "Chocolate, Butter, Sugar, Eggs", imageResName = "ic_food_lava_cake", model3dUrl = "", is3dAvailable = true, isAvailable = true),
-                    MenuItem(id = "m17", name = "Chilled Mint Margarita", category = "Cold Drinks", price = 220.0, description = "Refreshing blended fresh mint leaves, lemon & soda", ingredients = "Mint, Lemon, Salt, Soda", imageResName = "ic_food_cold_drink", model3dUrl = "", is3dAvailable = true, isAvailable = true),
-                    MenuItem(id = "m18", name = "Fresh Lime Soda", category = "Cold Drinks", price = 180.0, description = "Refreshing sparkling soda with fresh lime juice", ingredients = "Lime, Soda, Sugar/Salt", imageResName = "ic_food_cold_drink", model3dUrl = "", is3dAvailable = false, isAvailable = true),
-                    MenuItem(id = "m19", name = "Mineral Water", category = "Cold Drinks", price = 80.0, description = "Pure bottled mineral water", ingredients = "Filtered water", imageResName = "ic_food_cold_drink", model3dUrl = "", is3dAvailable = false, isAvailable = true),
-                    MenuItem(id = "m20", name = "Desi Halwa Puri Chana", category = "Breakfast", price = 320.0, description = "Crispy puri served with suji halwa and spiced chickpea curry", ingredients = "Semolina, Flour, Chickpeas, Ghee", imageResName = "ic_food_halwa_puri", model3dUrl = "", is3dAvailable = true, isAvailable = true),
-                    MenuItem(id = "m21", name = "Omelette with Paratha", category = "Breakfast", price = 220.0, description = "Flaky crispy paratha served with desi style omelette", ingredients = "Flour, Ghee, Eggs, Onion, Tomato", imageResName = "ic_food_halwa_puri", model3dUrl = "", is3dAvailable = true, isAvailable = true),
-                    MenuItem(id = "m22", name = "Halwai Chai & Bun Maska", category = "Breakfast", price = 160.0, description = "Traditional sweet bun slathered with butter & strong tea", ingredients = "Bun, Butter, Tea, Milk", imageResName = "ic_food_chai", model3dUrl = "", is3dAvailable = true, isAvailable = true)
-                )
-            }
-
-            if (category != "All") {
-                items = items.filter { it.category.equals(category, ignoreCase = true) }
-            }
-            if (searchQuery.isNotEmpty()) {
-                val q = searchQuery.lowercase()
-                items = items.filter {
-                    it.name.lowercase().contains(q) ||
-                        it.description.lowercase().contains(q) ||
-                        it.ingredients.lowercase().contains(q) ||
-                        it.category.lowercase().contains(q)
-                }
-            }
-            onData(items.sortedBy { it.name.lowercase() })
+            val remote = snapshot?.documents?.mapNotNull { it.toObject(MenuItem::class.java) }.orEmpty()
+            onData(MenuCatalog.merge(remote))
         }
     }
 
@@ -1029,19 +924,22 @@ object DashboardRepository {
             .addOnFailureListener { e -> onFailure(e.localizedMessage ?: "Save failed") }
     }
 
-    fun toggleMenuItemAvailability(itemId: String, isAvailable: Boolean, itemName: String, onSuccess: () -> Unit, onFailure: (String) -> Unit) {
-        db.collection("menu_items").document(itemId).update("isAvailable", isAvailable)
+    fun toggleMenuItemAvailability(item: MenuItem, isAvailable: Boolean, onSuccess: () -> Unit, onFailure: (String) -> Unit) {
+        db.collection("menu_items").document(item.id).set(item.copy(isAvailable = isAvailable))
             .addOnSuccessListener {
-                logActivity("Menu Availability", "Owner", "owner", "Marked '$itemName' as ${if (isAvailable) "Available" else "Unavailable"}")
+                logActivity("Menu Availability", "Owner", "owner", "Marked '${item.name}' as ${if (isAvailable) "Available" else "Unavailable"}")
                 onSuccess()
             }
             .addOnFailureListener { e -> onFailure(e.localizedMessage ?: "Update failed") }
     }
 
-    fun deleteMenuItem(itemId: String, onSuccess: () -> Unit, onFailure: (String) -> Unit) {
-        db.collection("menu_items").document(itemId).delete()
+    fun deleteMenuItem(item: MenuItem, onSuccess: () -> Unit, onFailure: (String) -> Unit) {
+        val docRef = db.collection("menu_items").document(item.id)
+        // Standard dishes ship with the app, so a deletion has to be remembered.
+        val task = if (MenuCatalog.isBundled(item.id)) docRef.set(item.copy(isDeleted = true)) else docRef.delete()
+        task
             .addOnSuccessListener {
-                logActivity("Menu Item Deleted", "Owner", "owner", "Deleted menu item $itemId")
+                logActivity("Menu Item Deleted", "Owner", "owner", "Deleted menu item ${item.name}")
                 onSuccess()
             }
             .addOnFailureListener { e -> onFailure(e.localizedMessage ?: "Delete failed") }
@@ -1063,6 +961,18 @@ object DashboardRepository {
             } else {
                 onData(emptyList())
             }
+        }
+    }
+
+    /** Only this customer's orders; the security rules refuse the unfiltered query for customers. */
+    fun observeCustomerOrders(uid: String, onData: (List<Order>) -> Unit): ListenerRegistration {
+        return db.collection("orders").whereEqualTo("customerUid", uid).addSnapshotListener { snapshot, error ->
+            if (error != null) {
+                Log.w(TAG, "observeCustomerOrders error: ${error.localizedMessage}")
+                onData(emptyList())
+                return@addSnapshotListener
+            }
+            onData(snapshot?.documents?.mapNotNull { it.toObject(Order::class.java) }.orEmpty().sortedByDescending { it.createdAt })
         }
     }
 

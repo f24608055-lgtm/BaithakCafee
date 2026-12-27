@@ -1,13 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="96dp"
     android:height="96dp"
     android:viewportWidth="96"
     android:viewportHeight="96">
-  <!-- Samosa 3D Vector -->
-  <path
-      android:fillColor="#302720"
-      android:pathData="M48,16 L80,76 L16,76 Z" />
-  <path
-      android:fillColor="#817568"
-      android:pathData="M48,26 L72,70 L24,70 Z" />
+    <path android:fillColor="#2114231D" android:pathData="M17,85a31,4 0,1 1,62 0a31,4 0,1 1,-62 0Z" />
+    <path android:fillColor="#D3DDD6" android:pathData="M8,77a40,11 0,1 1,80 0a40,11 0,1 1,-80 0Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M8,74a40,11 0,1 1,80 0a40,11 0,1 1,-80 0Z" />
+    <path android:fillColor="#EDF2EC" android:pathData="M16,73.5a32,7.5 0,1 1,64 0a32,7.5 0,1 1,-64 0Z" />
+    <path android:fillColor="#D98A30" android:pathData="M10,70 L34,26 Q37,22 40,26 L60,68 Q36,76 10,70Z" />
+    <path android:fillColor="#BE7220" android:pathData="M34,26 Q37,22 40,26 L60,68 Q50,71 42,71Z" />
+    <path android:fillColor="#EBA548" android:pathData="M40,73 L64,32 Q67,28 70,32 L88,70 Q66,79 40,73Z" />
+    <path android:fillColor="#CE8228" android:pathData="M64,32 Q67,28 70,32 L88,70 Q78,74 70,75Z" />
+    <path android:strokeColor="#A8601A" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M44,70 Q64,76 84,68" />
+    <path android:strokeColor="#A8601A" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M15,68 Q26,71 38,70" />
+    <path android:fillColor="#0F6B4C" android:pathData="M71,76a9,4.5 0,1 1,18 0a9,4.5 0,1 1,-18 0Z" />
+    <path android:fillColor="#5DB83E" android:pathData="M73,75a7,3 0,1 1,14 0a7,3 0,1 1,-14 0Z" />
 </vector>

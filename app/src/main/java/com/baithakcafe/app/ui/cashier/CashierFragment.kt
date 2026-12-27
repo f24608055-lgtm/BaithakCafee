@@ -15,6 +15,7 @@ import com.baithakcafe.app.data.remote.AuthManager
 import com.baithakcafe.app.data.remote.DashboardRepository
 import com.baithakcafe.app.databinding.FragmentCashierBinding
 import com.baithakcafe.app.ui.components.CafeUiHelper
+import com.baithakcafe.app.ui.components.Motion
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.firebase.firestore.ListenerRegistration
@@ -31,6 +32,7 @@ class CashierFragment : Fragment(R.layout.fragment_cashier) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentCashierBinding.bind(view)
+        if (savedInstanceState == null) Motion.enterDashboard(binding.root)
 
         AuthManager.verifyRole(
             allowedRoles = listOf("cashier", "manager", "owner"),
@@ -44,7 +46,7 @@ class CashierFragment : Fragment(R.layout.fragment_cashier) {
             onUnauthorized = { errorMsg ->
                 if (!isAdded) return@verifyRole
                 Toast.makeText(requireContext(), errorMsg, Toast.LENGTH_LONG).show()
-                findNavController().navigate(R.id.action_cashier_to_login)
+                findNavController().popBackStack(R.id.customerFragment, false)
             }
         )
 
@@ -69,7 +71,7 @@ class CashierFragment : Fragment(R.layout.fragment_cashier) {
         binding.logoutButton.setOnClickListener {
             AuthManager.logout()
             Toast.makeText(requireContext(), "Logged out successfully", Toast.LENGTH_SHORT).show()
-            findNavController().navigate(R.id.action_cashier_to_login)
+            findNavController().popBackStack(R.id.customerFragment, false)
         }
     }
 
@@ -124,7 +126,7 @@ class CashierFragment : Fragment(R.layout.fragment_cashier) {
             }
 
             binding.cashTotalTv.text = "${CafeUiHelper.formatPkr(cashTotal)}\n$cashCount txns"
-            binding.easypaisaTotalTv.text = "${CafeUiHelper.formatPkr(easypaisaTotal)}\n$easypaisaCount txns • ${pendingBilling.size} pending"
+            binding.easypaisaTotalTv.text = "${CafeUiHelper.formatPkr(easypaisaTotal)}\n$easypaisaCount txns • ${pendingBilling.count { it.paymentMethod.equals("Easypaisa", ignoreCase = true) }} pending"
 
             if (pendingBilling.isEmpty()) {
                 binding.billingOrdersContainer.addView(
@@ -257,7 +259,7 @@ class CashierFragment : Fragment(R.layout.fragment_cashier) {
         row.addView(TextView(requireContext()).apply {
             text = "${order.orderStatus} • ${DashboardRepository.formatKarachiTime(order.createdAt)} • Tap for receipt"
             setTextColor(requireContext().getColor(R.color.muted_text))
-            textSize = 11.5f
+            textSize = 12f
             setPadding(0, dp(4), 0, 0)
         })
         binding.verifiedOrdersContainer.addView(card)
@@ -315,23 +317,21 @@ class CashierFragment : Fragment(R.layout.fragment_cashier) {
         val itemsText = order.items.joinToString("\n") {
             "${it.quantity}x ${it.itemName} — PKR ${String.format(Locale.US, "%,.2f", it.price * it.quantity)}"
         }
-        val msg = """
-            Baithak Café — Payment Receipt
-            Order: #${order.orderId.takeLast(6)}
-            Table: ${order.tableNumber}
-            Customer: ${order.customerName.ifEmpty { "Customer" }}
-            Date: ${DashboardRepository.formatKarachiTime(order.createdAt)}
-
-            $itemsText
-
-            Subtotal: PKR ${String.format(Locale.US, "%,.2f", order.subtotal)}
-            Tax (5%): PKR ${String.format(Locale.US, "%,.2f", order.tax)}
-            Total: PKR ${String.format(Locale.US, "%,.2f", order.totalAmount)}
-
-            Method: ${order.paymentMethod}
-            Status: ${order.paymentStatus}
-            ${if (order.paymentScreenshotRef.isNotEmpty()) "TRX Ref: ${order.paymentScreenshotRef}" else ""}
-        """.trimIndent()
+        fun pkr(value: Double) = "PKR ${String.format(Locale.US, "%,.2f", value)}"
+        val msg = listOfNotNull(
+            "Baithak Café, payment receipt",
+            "Order: #${order.orderId.takeLast(6)}",
+            "Table: ${order.tableNumber}",
+            "Customer: ${order.customerName.ifEmpty { "Customer" }}",
+            "Date: ${DashboardRepository.formatKarachiTime(order.createdAt)}",
+            "\n$itemsText\n",
+            "Subtotal: ${pkr(order.subtotal)}",
+            "Tax (5%): ${pkr(order.tax)}",
+            "Total: ${pkr(order.totalAmount)}\n",
+            "Method: ${order.paymentMethod}",
+            "Status: ${order.paymentStatus}",
+            order.paymentScreenshotRef.takeIf { it.isNotEmpty() }?.let { "TRX Ref: $it" }
+        ).joinToString("\n")
 
         MaterialAlertDialogBuilder(requireContext())
             .setTitle("Receipt #${order.orderId.takeLast(6)}")

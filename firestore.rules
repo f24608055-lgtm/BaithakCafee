@@ -68,7 +68,7 @@ service cloud.firestore {
 
     // Menu Catalogue
     match /menu_items/{docId} {
-      allow read: if isAuthenticated();
+      allow read: if true; // guests browse the menu before logging in
       allow create, update, delete: if isManagerOrOwner();
     }
 

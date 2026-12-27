@@ -21,6 +21,7 @@ import com.baithakcafe.app.data.remote.AuthManager
 import com.baithakcafe.app.data.remote.DashboardRepository
 import com.baithakcafe.app.databinding.FragmentManagerBinding
 import com.baithakcafe.app.ui.components.CafeUiHelper
+import com.baithakcafe.app.ui.components.Motion
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.firebase.firestore.ListenerRegistration
@@ -47,6 +48,7 @@ class ManagerFragment : Fragment(R.layout.fragment_manager) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentManagerBinding.bind(view)
+        if (savedInstanceState == null) Motion.enterDashboard(binding.root)
 
         AuthManager.verifyRole(
             allowedRoles = listOf("manager", "owner"),
@@ -63,7 +65,7 @@ class ManagerFragment : Fragment(R.layout.fragment_manager) {
             onUnauthorized = { errorMsg ->
                 if (!isAdded) return@verifyRole
                 Toast.makeText(requireContext(), errorMsg, Toast.LENGTH_LONG).show()
-                findNavController().navigate(R.id.action_manager_to_login)
+                findNavController().popBackStack(R.id.customerFragment, false)
             }
         )
 
@@ -92,7 +94,7 @@ class ManagerFragment : Fragment(R.layout.fragment_manager) {
         binding.logoutButton.setOnClickListener {
             AuthManager.logout()
             Toast.makeText(requireContext(), "Logged out successfully", Toast.LENGTH_SHORT).show()
-            findNavController().navigate(R.id.action_manager_to_login)
+            findNavController().popBackStack(R.id.customerFragment, false)
         }
     }
 
@@ -279,7 +281,7 @@ class ManagerFragment : Fragment(R.layout.fragment_manager) {
                     binding.inventoryTxContainer.addView(TextView(requireContext()).apply {
                         text = "• [${tx.type}] ${tx.itemName}: $sign${DashboardRepository.roundQty(tx.changeAmount)} ${tx.unit} (Now: ${DashboardRepository.roundQty(tx.newStockQuantity)} ${tx.unit}) • ${tx.actorName} • ${DashboardRepository.formatKarachiTime(tx.timestamp)}"
                         setTextColor(requireContext().getColor(if (tx.changeAmount < 0) R.color.cafe_error else R.color.cafe_success))
-                        textSize = 11.5f
+                        textSize = 12f
                         setPadding(0, dp(3), 0, dp(3))
                     })
                 }
@@ -585,7 +587,7 @@ class ManagerFragment : Fragment(R.layout.fragment_manager) {
     private fun actionBtn(label: String, marginStartDp: Int = 0, colorRes: Int = R.color.main_text, onClick: () -> Unit): MaterialButton =
         MaterialButton(requireContext(), null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
             text = label
-            textSize = 11f
+            textSize = 12f
             isAllCaps = false
             insetTop = 0
             insetBottom = 0

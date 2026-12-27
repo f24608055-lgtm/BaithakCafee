@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <path android:fillColor="#2114231D" android:pathData="M17,85a31,4 0,1 1,62 0a31,4 0,1 1,-62 0Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M14,50 H82 C82,71 68,82 48,82 C28,82 14,71 14,50Z" />
+    <path android:fillColor="#1D7A5A" android:pathData="M16,59 H80 L78,65 H18Z" />
+    <path android:fillColor="#D3DDD6" android:pathData="M14,50a34,11 0,1 1,68 0a34,11 0,1 1,-68 0Z" />
+    <path android:fillColor="#F2A51E" android:pathData="M18,49.5a30,9 0,1 1,60 0a30,9 0,1 1,-60 0Z" />
+    <path android:fillColor="#FFC240" android:pathData="M23,48a25,6.5 0,1 1,50 0a25,6.5 0,1 1,-50 0Z" />
+    <path android:strokeColor="#DE3B2F" android:strokeWidth="2.6" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M38,48 q5,-4 10,0 M54,51 q4,-4 9,-1" />
+    <path android:strokeColor="#3F9A3A" android:strokeWidth="2.6" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M44,52 l5,-1 M58,45 l4,2 M33,50 l3,-3" />
+    <path android:fillColor="#6A3517" android:pathData="M48.4,45a1.6,1.6 0,1 1,3.2 0a1.6,1.6 0,1 1,-3.2 0Z" />
+    <path android:fillColor="#6A3517" android:pathData="M39.4,45a1.6,1.6 0,1 1,3.2 0a1.6,1.6 0,1 1,-3.2 0Z" />
+    <path android:fillColor="#6A3517" android:pathData="M63.4,49a1.6,1.6 0,1 1,3.2 0a1.6,1.6 0,1 1,-3.2 0Z" />
+    <path android:strokeColor="#D9FFFFFF" android:strokeWidth="3" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M38,32 c-4,-5 4,-8 0,-14" />
+    <path android:strokeColor="#D9FFFFFF" android:strokeWidth="3" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M48,32 c-4,-5 4,-8 0,-14" />
+    <path android:strokeColor="#D9FFFFFF" android:strokeWidth="3" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M58,32 c-4,-5 4,-8 0,-14" />
+</vector>

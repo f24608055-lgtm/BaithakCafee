@@ -87,7 +87,7 @@
     <string name="salary_payment_status_default">Salary Payment Status: Paid</string>
     <string name="inventory_status_default">Inventory Status: Low Stock Alerts</string>
     <string name="activity_monitor_default">Activity Monitor: Staff Active</string>
-    <string name="seed_data_button_text">Seed Sample Cafe Menu &amp; Inventory Data</string>
+    <string name="seed_data_button_text">Load sample data</string>
     <string name="add_edit_menu_button_text">Add / Edit Cafe Menu Items &amp; Prices</string>
 
     <string name="revenue_payment_charts">Revenue &amp; Payment Charts</string>
