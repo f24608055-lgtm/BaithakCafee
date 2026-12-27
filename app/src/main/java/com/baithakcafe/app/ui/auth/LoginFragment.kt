@@ -63,26 +63,51 @@ class LoginFragment : Fragment(R.layout.fragment_login) {
 
     private fun checkExistingSession() {
         val currentUid = AuthManager.currentUid ?: return
+        val memUser = AuthManager.cachedUser?.takeIf { it.uid == currentUid }
+        if (memUser != null && AuthManager.isAccountActive(memUser)) {
+            navigateToRole(memUser.role)
+            return
+        }
+
         showLoading(true)
-        AuthManager.fetchUserProfile(currentUid) { user ->
-            if (!isAdded || _binding == null) return@fetchUserProfile
+        AuthManager.fetchUserProfileResult(currentUid) { result ->
+            if (!isAdded || _binding == null) return@fetchUserProfileResult
             showLoading(false)
-            if (user != null && user.accountStatus.lowercase() == "active") {
-                val action = when (user.role.lowercase()) {
-                    "owner" -> R.id.action_login_to_owner
-                    "manager" -> R.id.action_login_to_manager
-                    "cashier" -> R.id.action_login_to_cashier
-                    "kitchen" -> R.id.action_login_to_kitchen
-                    else -> R.id.action_login_to_customer
+            when (result) {
+                is AuthManager.ProfileResult.Found -> {
+                    if (AuthManager.isAccountActive(result.user)) {
+                        navigateToRole(result.user.role)
+                    } else {
+                        AuthManager.logout()
+                        updateLogoutButtonVisibility()
+                        Toast.makeText(requireContext(), "Account deactivated.", Toast.LENGTH_LONG).show()
+                    }
                 }
-                try {
-                    findNavController().navigate(action)
-                } catch (_: Exception) {
+                AuthManager.ProfileResult.Missing -> {
+                    updateLogoutButtonVisibility()
                 }
-            } else if (user != null && user.accountStatus.lowercase() != "active") {
-                AuthManager.logout()
-                Toast.makeText(requireContext(), "Account deactivated.", Toast.LENGTH_LONG).show()
+                is AuthManager.ProfileResult.Error -> {
+                    // Do NOT sign out on transient network/permission errors
+                    updateLogoutButtonVisibility()
+                }
             }
+        }
+    }
+
+    private fun navigateToRole(role: String) {
+        if (!isAdded || _binding == null) return
+        val navController = findNavController()
+        if (navController.currentDestination?.id != R.id.loginFragment) return
+        val action = when (role.trim().lowercase()) {
+            "owner" -> R.id.action_login_to_owner
+            "manager" -> R.id.action_login_to_manager
+            "cashier" -> R.id.action_login_to_cashier
+            "kitchen" -> R.id.action_login_to_kitchen
+            else -> R.id.action_login_to_customer
+        }
+        try {
+            navController.navigate(action)
+        } catch (_: Exception) {
         }
     }
 
@@ -108,22 +133,15 @@ class LoginFragment : Fragment(R.layout.fragment_login) {
             email = email,
             password = password,
             onSuccess = { user ->
-                if (!isAdded) return@login
+                if (!isAdded || _binding == null) return@login
                 showLoading(false)
                 Toast.makeText(requireContext(), "Login Successful", Toast.LENGTH_SHORT).show()
-
-                val action = when (user.role.lowercase()) {
-                    "owner" -> R.id.action_login_to_owner
-                    "manager" -> R.id.action_login_to_manager
-                    "cashier" -> R.id.action_login_to_cashier
-                    "kitchen" -> R.id.action_login_to_kitchen
-                    else -> R.id.action_login_to_customer
-                }
-                findNavController().navigate(action)
+                navigateToRole(user.role)
             },
             onFailure = { errorMsg ->
-                if (!isAdded) return@login
+                if (!isAdded || _binding == null) return@login
                 showLoading(false)
+                updateLogoutButtonVisibility()
                 Toast.makeText(requireContext(), "Login Failed: $errorMsg", Toast.LENGTH_LONG).show()
             }
         )
@@ -193,9 +211,10 @@ class LoginFragment : Fragment(R.layout.fragment_login) {
     }
 
     private fun showLoading(isLoading: Boolean) {
-        binding.progressBar.visibility = if (isLoading) View.VISIBLE else View.GONE
-        binding.loginButton.isEnabled = !isLoading
-        binding.guestButton.isEnabled = !isLoading
+        val b = _binding ?: return
+        b.progressBar.visibility = if (isLoading) View.VISIBLE else View.GONE
+        b.loginButton.isEnabled = !isLoading
+        b.guestButton.isEnabled = !isLoading
     }
 
     override fun onDestroyView() {
