@@ -172,7 +172,9 @@ class CashierFragment : Fragment(R.layout.fragment_cashier) {
         itemLayout.addView(headerRow)
 
         val refText = if (order.paymentScreenshotRef.isNotEmpty()) "\nTRX Reference: ${order.paymentScreenshotRef}" else ""
-        val detailsText = order.items.joinToString(", ") { "${it.quantity}x ${it.itemName}" }
+        val detailsText = order.items.joinToString(", ") { item ->
+            "${item.quantity}x ${item.itemName}" + if (item.instructions.isNotBlank()) " (${item.instructions})" else ""
+        }
         itemLayout.addView(TextView(requireContext()).apply {
             text = "${order.customerName.ifEmpty { "Customer" }} • $detailsText$refText"
             setTextColor(requireContext().getColor(R.color.secondary_text))

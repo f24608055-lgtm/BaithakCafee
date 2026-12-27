@@ -467,7 +467,9 @@ class ManagerFragment : Fragment(R.layout.fragment_manager) {
             bottomMarginDp = 10
         )
 
-        val itemsSummary = order.items.joinToString(", ") { "${it.quantity}x ${it.itemName}" }
+        val itemsSummary = order.items.joinToString(", ") { item ->
+            "${item.quantity}x ${item.itemName}" + if (item.instructions.isNotBlank()) " (${item.instructions})" else ""
+        }
         val assignedStaff = order.preparedBy.ifEmpty { "Unassigned" }
         val actor = currentUser?.name ?: "Manager"
 

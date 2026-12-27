@@ -128,4 +128,6 @@
     <string name="quantity_default">1</string>
     <string name="btn_plus">+</string>
     <string name="add_to_cart">Add to Cart</string>
+    <string name="special_instructions_hint">Special instructions (e.g., less sugar, extra spicy)</string>
+    <string name="general_order_notes_hint">Order notes for the kitchen (optional)</string>
 </resources>

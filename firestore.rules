@@ -1,6 +1,9 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function checkDb() {
+      return database == database;
+    }
 
     function isAuthenticated() {
       return request.auth != null;

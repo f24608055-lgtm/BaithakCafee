@@ -276,6 +276,23 @@
                         android:layout_marginTop="@dimen/spacing_small"
                         android:orientation="vertical" />
 
+                    <com.google.android.material.textfield.TextInputLayout
+                        android:id="@+id/orderInstructionsInputLayout"
+                        style="@style/Widget.BaithakCafe.TextInputLayout"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/spacing_small"
+                        android:hint="@string/general_order_notes_hint">
+
+                        <com.google.android.material.textfield.TextInputEditText
+                            android:id="@+id/orderInstructionsEditText"
+                            style="@style/Widget.BaithakCafe.TextInputEditText"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:inputType="textCapSentences|textMultiLine"
+                            android:maxLines="2" />
+                    </com.google.android.material.textfield.TextInputLayout>
+
                     <View
                         android:layout_width="match_parent"
                         android:layout_height="1dp"

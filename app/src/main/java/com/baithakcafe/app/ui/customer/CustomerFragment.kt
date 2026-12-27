@@ -28,7 +28,12 @@ import com.baithakcafe.app.ui.components.CafeUiHelper
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.firebase.firestore.ListenerRegistration
-import java.util.Locale
+
+data class CustomerCartItem(
+    val menuItem: MenuItem,
+    var quantity: Int,
+    var instructions: String = ""
+)
 
 @SuppressLint("SetTextI18n")
 class CustomerFragment : Fragment(R.layout.fragment_customer) {
@@ -39,8 +44,7 @@ class CustomerFragment : Fragment(R.layout.fragment_customer) {
     private var ordersListener: ListenerRegistration? = null
     private var currentUser: User? = null
 
-    // Keyed safely by MenuItem.id so updates to MenuItem fields never create duplicate cart rows
-    private val cartItems = linkedMapOf<String, Pair<MenuItem, Int>>()
+    private val cartItems = linkedMapOf<String, CustomerCartItem>()
     private var allMenuItems: List<MenuItem> = emptyList()
     private var selectedCategory = "All"
     private var currentSearchQuery = ""
@@ -49,8 +53,8 @@ class CustomerFragment : Fragment(R.layout.fragment_customer) {
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentCustomerBinding.bind(view)
 
-        FoodDetailFragment.onAddToCartCallback = { item, quantity ->
-            addItemToCart(item, quantity)
+        FoodDetailFragment.onAddToCartCallback = { item, quantity, instructions ->
+            addItemToCart(item, quantity, instructions)
         }
 
         updateCartUI()
@@ -94,11 +98,17 @@ class CustomerFragment : Fragment(R.layout.fragment_customer) {
         }
     }
 
-    private fun addItemToCart(item: MenuItem, quantity: Int) {
+    private fun addItemToCart(item: MenuItem, quantity: Int, instructions: String = "") {
         val key = item.id.ifEmpty { item.name }
         val existing = cartItems[key]
-        val newQty = (existing?.second ?: 0) + quantity
-        cartItems[key] = Pair(item, newQty)
+        if (existing != null) {
+            existing.quantity += quantity
+            if (instructions.isNotBlank()) {
+                existing.instructions = if (existing.instructions.isBlank()) instructions else "${existing.instructions}; $instructions"
+            }
+        } else {
+            cartItems[key] = CustomerCartItem(menuItem = item, quantity = quantity, instructions = instructions)
+        }
         if (_binding != null && isAdded) {
             updateCartUI()
         }
@@ -368,9 +378,10 @@ class CustomerFragment : Fragment(R.layout.fragment_customer) {
             )
             binding.stickyCartBar.visibility = View.GONE
         } else {
-            val totalCount = cartItems.values.sumOf { it.second }
-            for ((key, pair) in cartItems.toMap()) {
-                val (item, qty) = pair
+            val totalCount = cartItems.values.sumOf { it.quantity }
+            for ((key, cartItem) in cartItems.toMap()) {
+                val item = cartItem.menuItem
+                val qty = cartItem.quantity
                 val itemSubtotal = item.price * qty
                 subtotal += itemSubtotal
 
@@ -386,8 +397,9 @@ class CustomerFragment : Fragment(R.layout.fragment_customer) {
                     gravity = Gravity.CENTER_VERTICAL
                 }
 
+                val noteLine = if (cartItem.instructions.isNotBlank()) "\nNote: ${cartItem.instructions}" else ""
                 cartRowLayout.addView(TextView(requireContext()).apply {
-                    text = "${item.name}\n${CafeUiHelper.formatPkr(itemSubtotal)}"
+                    text = "${item.name}\n${CafeUiHelper.formatPkr(itemSubtotal)}$noteLine"
                     setTextColor(requireContext().getColor(R.color.main_text))
                     textSize = 13f
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -404,7 +416,7 @@ class CustomerFragment : Fragment(R.layout.fragment_customer) {
                     cornerRadius = dp(8)
                     layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
                     setOnClickListener {
-                        if (qty > 1) cartItems[key] = Pair(item, qty - 1) else cartItems.remove(key)
+                        if (qty > 1) cartItem.quantity = qty - 1 else cartItems.remove(key)
                         updateCartUI()
                     }
                 }
@@ -429,7 +441,7 @@ class CustomerFragment : Fragment(R.layout.fragment_customer) {
                     cornerRadius = dp(8)
                     layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
                     setOnClickListener {
-                        cartItems[key] = Pair(item, qty + 1)
+                        cartItem.quantity = qty + 1
                         updateCartUI()
                     }
                 }
@@ -469,8 +481,8 @@ class CustomerFragment : Fragment(R.layout.fragment_customer) {
         val tax = subtotal * 0.05
         val total = subtotal + tax
 
-        binding.subtotalTv.text = "PKR ${String.format(Locale.US, "%,.2f", subtotal)}"
-        binding.cartTotalTv.text = "PKR ${String.format(Locale.US, "%,.2f", total)} (Inc. 5% Tax)"
+        binding.subtotalTv.text = CafeUiHelper.formatPkr(subtotal)
+        binding.cartTotalTv.text = "${CafeUiHelper.formatPkr(total)} (Inc. 5% Tax)"
     }
 
     private fun promptAndPlaceOrder() {
@@ -515,18 +527,24 @@ class CustomerFragment : Fragment(R.layout.fragment_customer) {
         val name = user?.name?.ifEmpty { "Customer" } ?: "Customer"
         val tableNum = QrTableScannerFragment.activeTableNumber
         val tableToken = QrTableScannerFragment.activeTableToken
+        val generalNotes = binding.orderInstructionsEditText.text?.toString()?.trim() ?: ""
 
-        val orderItems = cartItems.values.map { (item, qty) ->
+        val orderItems = cartItems.values.map { cartItem ->
+            val combinedInstr = listOfNotNull(
+                cartItem.instructions.takeIf { it.isNotBlank() },
+                generalNotes.takeIf { it.isNotBlank() }?.let { "Order note: $it" }
+            ).joinToString(" | ").ifBlank { "Table QR Order" }
+
             OrderItem(
-                itemId = item.id,
-                itemName = item.name,
-                price = item.price,
-                quantity = qty,
-                instructions = "Table QR Order"
+                itemId = cartItem.menuItem.id,
+                itemName = cartItem.menuItem.name,
+                price = cartItem.menuItem.price,
+                quantity = cartItem.quantity,
+                instructions = combinedInstr
             )
         }
 
-        val subtotal = cartItems.values.sumOf { it.first.price * it.second }
+        val subtotal = cartItems.values.sumOf { it.menuItem.price * it.quantity }
         val tax = subtotal * 0.05
         val totalAmt = subtotal + tax
         val initialStatus = if (paymentMethod == "Easypaisa") "Payment Submitted" else "Awaiting Payment"
@@ -555,6 +573,7 @@ class CustomerFragment : Fragment(R.layout.fragment_customer) {
                 if (isAdded && _binding != null) {
                     binding.placeOrderButton.isEnabled = true
                     cartItems.clear()
+                    binding.orderInstructionsEditText.setText("")
                     updateCartUI()
                     Toast.makeText(requireContext(), "Order #${orderId.takeLast(6)} placed successfully!", Toast.LENGTH_LONG).show()
                 }
@@ -703,25 +722,7 @@ class CustomerFragment : Fragment(R.layout.fragment_customer) {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
-    private fun thinDivider(): View = View(requireContext()).apply {
-        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1).apply {
-            setMargins(0, dp(4), 0, dp(4))
-        }
-        setBackgroundColor(requireContext().getColor(R.color.divider_color))
-    }
-
-    private fun getDrawableId(resName: String): Int = when (resName) {
-        "ic_food_chai" -> R.drawable.ic_food_chai
-        "ic_food_coffee" -> R.drawable.ic_food_coffee
-        "ic_food_halwa_puri" -> R.drawable.ic_food_halwa_puri
-        "ic_food_club_sandwich" -> R.drawable.ic_food_club_sandwich
-        "ic_food_burger" -> R.drawable.ic_food_burger
-        "ic_food_samosa" -> R.drawable.ic_food_samosa
-        "ic_food_lava_cake" -> R.drawable.ic_food_lava_cake
-        "ic_food_cold_drink" -> R.drawable.ic_food_cold_drink
-        "ic_food_biryani" -> R.drawable.ic_food_biryani
-        else -> R.drawable.ic_baithak_logo
-    }
+    private fun getDrawableId(resName: String): Int = CafeUiHelper.getFoodDrawableId(resName)
 
     override fun onDestroyView() {
         menuListener?.remove()
