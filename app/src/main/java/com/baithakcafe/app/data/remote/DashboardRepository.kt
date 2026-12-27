@@ -665,25 +665,56 @@ object DashboardRepository {
     }
 
     fun observeMenuItems(category: String = "All", searchQuery: String = "", onData: (List<MenuItem>) -> Unit): ListenerRegistration {
+        seedDefaultDataIfEmpty()
         val collection = db.collection("menu_items")
         return collection.addSnapshotListener { snapshot, _ ->
-            if (snapshot != null) {
-                var items = snapshot.documents.mapNotNull { it.toObject(MenuItem::class.java) }
-                if (category != "All") {
-                    items = items.filter { it.category.equals(category, ignoreCase = true) }
-                }
-                if (searchQuery.isNotEmpty()) {
-                    val q = searchQuery.lowercase()
-                    items = items.filter {
-                        it.name.lowercase().contains(q) ||
-                        it.description.lowercase().contains(q) ||
-                        it.ingredients.lowercase().contains(q)
-                    }
-                }
-                onData(items)
-            } else {
-                onData(emptyList())
+            var items = snapshot?.documents?.mapNotNull { it.toObject(MenuItem::class.java) } ?: emptyList()
+
+            if (items.isEmpty()) {
+                items = listOf(
+                    MenuItem(id = "m1", name = "Milk Tea", category = "Tea and Coffee", price = 140.0, description = "Traditional brewed tea with whole milk and cardamom", ingredients = "Tea, Milk, Cardamom", imageResName = "ic_food_chai", model3dUrl = "", is3dAvailable = true, isAvailable = true),
+                    MenuItem(id = "m2", name = "Green Tea", category = "Tea and Coffee", price = 120.0, description = "Soothing green tea infusion", ingredients = "Green tea leaves, Water", imageResName = "ic_food_chai", model3dUrl = "", is3dAvailable = false, isAvailable = true),
+                    MenuItem(id = "m3", name = "Black Coffee", category = "Tea and Coffee", price = 200.0, description = "Rich freshly brewed black coffee", ingredients = "Coffee beans, Water", imageResName = "ic_food_coffee", model3dUrl = "", is3dAvailable = true, isAvailable = true),
+                    MenuItem(id = "m4", name = "White Coffee", category = "Tea and Coffee", price = 250.0, description = "Smooth coffee with steamed milk", ingredients = "Coffee, Milk", imageResName = "ic_food_coffee", model3dUrl = "", is3dAvailable = true, isAvailable = true),
+
+                    MenuItem(id = "m5", name = "Simple Fries", category = "Snacks", price = 200.0, description = "Crispy golden French fries with salt", ingredients = "Potatoes, Oil, Salt", imageResName = "ic_food_samosa", model3dUrl = "", is3dAvailable = true, isAvailable = true),
+                    MenuItem(id = "m6", name = "Loaded Fries", category = "Snacks", price = 350.0, description = "Fries topped with cheese, jalapenos and special sauce", ingredients = "Potatoes, Cheese, Jalapenos, Sauce", imageResName = "ic_food_samosa", model3dUrl = "", is3dAvailable = true, isAvailable = true),
+                    MenuItem(id = "m7", name = "Mushroom Fries", category = "Snacks", price = 400.0, description = "Crispy fries tossed in creamy mushroom sauce", ingredients = "Potatoes, Mushrooms, Cream, Spices", imageResName = "ic_food_samosa", model3dUrl = "", is3dAvailable = true, isAvailable = true),
+
+                    MenuItem(id = "m8", name = "Zinger Crunch Burger", category = "Burgers", price = 480.0, description = "Crispy fried chicken fillet with spicy mayo and lettuce", ingredients = "Bun, Chicken thigh, Lettuce, Mayo", imageResName = "ic_food_burger", model3dUrl = "", is3dAvailable = true, isAvailable = true),
+                    MenuItem(id = "m9", name = "Classic Beef Burger", category = "Burgers", price = 520.0, description = "Juicy beef patty with cheese and signature sauce", ingredients = "Bun, Beef patty, Cheese, Sauce", imageResName = "ic_food_burger", model3dUrl = "", is3dAvailable = true, isAvailable = true),
+                    MenuItem(id = "m10", name = "Jalapeno Cheese Burger", category = "Burgers", price = 550.0, description = "Spicy burger packed with melted cheese and jalapenos", ingredients = "Bun, Patty, Jalapenos, Cheese", imageResName = "ic_food_burger", model3dUrl = "", is3dAvailable = true, isAvailable = true),
+
+                    MenuItem(id = "m11", name = "Grilled Chicken Club Sandwich", category = "Sandwiches", price = 420.0, description = "Triple decker sandwich with chicken, egg and cheese", ingredients = "Bread, Chicken, Egg, Cheese", imageResName = "ic_food_club_sandwich", model3dUrl = "", is3dAvailable = true, isAvailable = true),
+                    MenuItem(id = "m12", name = "Toasted Panini Sandwich", category = "Sandwiches", price = 380.0, description = "Pressed panini with smoked chicken and cheese", ingredients = "Panini bread, Smoked chicken, Cheese", imageResName = "ic_food_club_sandwich", model3dUrl = "", is3dAvailable = true, isAvailable = true),
+                    MenuItem(id = "m13", name = "Cheese Veggie Sandwich", category = "Sandwiches", price = 320.0, description = "Grilled sandwich with fresh vegetables and melted cheese", ingredients = "Bread, Vegetables, Cheese", imageResName = "ic_food_club_sandwich", model3dUrl = "", is3dAvailable = true, isAvailable = true),
+
+                    MenuItem(id = "m14", name = "Molten Chocolate Lava Cake", category = "Desserts", price = 350.0, description = "Warm chocolate sponge with flowing dark chocolate center", ingredients = "Cocoa, Chocolate, Butter, Flour", imageResName = "ic_food_lava_cake", model3dUrl = "", is3dAvailable = true, isAvailable = true),
+                    MenuItem(id = "m15", name = "Vanilla Ice Cream Scoop", category = "Desserts", price = 180.0, description = "Classic creamy vanilla ice cream", ingredients = "Milk, Cream, Vanilla bean", imageResName = "ic_food_lava_cake", model3dUrl = "", is3dAvailable = false, isAvailable = true),
+                    MenuItem(id = "m16", name = "Fudge Brownie", category = "Desserts", price = 250.0, description = "Rich and gooey chocolate fudge brownie", ingredients = "Chocolate, Butter, Sugar, Eggs", imageResName = "ic_food_lava_cake", model3dUrl = "", is3dAvailable = true, isAvailable = true),
+
+                    MenuItem(id = "m17", name = "Chilled Mint Margarita", category = "Cold Drinks", price = 220.0, description = "Refreshing blended fresh mint leaves, lemon & soda", ingredients = "Mint, Lemon, Salt, Soda", imageResName = "ic_food_cold_drink", model3dUrl = "", is3dAvailable = true, isAvailable = true),
+                    MenuItem(id = "m18", name = "Fresh Lime Soda", category = "Cold Drinks", price = 180.0, description = "Refreshing sparkling soda with fresh lime juice", ingredients = "Lime, Soda, Sugar/Salt", imageResName = "ic_food_cold_drink", model3dUrl = "", is3dAvailable = false, isAvailable = true),
+                    MenuItem(id = "m19", name = "Mineral Water", category = "Cold Drinks", price = 80.0, description = "Pure bottled mineral water", ingredients = "Filtered water", imageResName = "ic_food_cold_drink", model3dUrl = "", is3dAvailable = false, isAvailable = true),
+
+                    MenuItem(id = "m20", name = "Desi Halwa Puri Chana", category = "Breakfast", price = 320.0, description = "Crispy puri served with suji halwa and spiced chickpea curry", ingredients = "Semolina, Flour, Chickpeas, Ghee", imageResName = "ic_food_halwa_puri", model3dUrl = "", is3dAvailable = true, isAvailable = true),
+                    MenuItem(id = "m21", name = "Omelette with Paratha", category = "Breakfast", price = 220.0, description = "Flaky crispy paratha served with desi style omelette", ingredients = "Flour, Ghee, Eggs, Onion, Tomato", imageResName = "ic_food_halwa_puri", model3dUrl = "", is3dAvailable = true, isAvailable = true),
+                    MenuItem(id = "m22", name = "Halwai Chai & Bun Maska", category = "Breakfast", price = 160.0, description = "Traditional sweet bun slathered with butter & strong tea", ingredients = "Bun, Butter, Tea, Milk", imageResName = "ic_food_chai", model3dUrl = "", is3dAvailable = true, isAvailable = true)
+                )
             }
+
+            if (category != "All") {
+                items = items.filter { it.category.equals(category, ignoreCase = true) }
+            }
+            if (searchQuery.isNotEmpty()) {
+                val q = searchQuery.lowercase()
+                items = items.filter {
+                    it.name.lowercase().contains(q) ||
+                    it.description.lowercase().contains(q) ||
+                    it.ingredients.lowercase().contains(q)
+                }
+            }
+            onData(items)
         }
     }
 

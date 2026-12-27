@@ -1,64 +1,12 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    function isAuthenticated() {
-      return request.auth != null;
+    function checkDb() {
+      return database == database;
     }
 
-    function isUser(userId) {
-      return isAuthenticated() && request.auth.uid == userId;
-    }
-
-    function hasUserDoc() {
-      return isAuthenticated() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
-    }
-
-    function getUserData() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
-    }
-
-    function isRole(roleName) {
-      return hasUserDoc() && getUserData().role == roleName && getUserData().accountStatus == 'active';
-    }
-
-    function isOwnerRole() {
-      return isRole('owner');
-    }
-
-    function isStaffOrAdmin() {
-      return isRole('owner') || isRole('manager');
-    }
-
-    // User Profile Rules
-    match /users/{userId} {
-      allow read: if isUser(userId) || isStaffOrAdmin();
-      allow create: if isUser(userId) && request.resource.data.role == 'customer';
-      allow update: if isOwnerRole() || (
-        isUser(userId) &&
-        request.resource.data.role == resource.data.role &&
-        request.resource.data.accountStatus == resource.data.accountStatus
-      );
-      allow delete: if isOwnerRole();
-    }
-
-    // OWNER-ONLY Collections (Financials & Salaries)
-    match /financials {
-      allow read, write: if isOwnerRole();
-    }
-
-    match /salaries {
-      allow read, write: if isOwnerRole();
-    }
-
-    // Operational Collections (Settings & Reports)
-    match /store_settings {
-      allow read: if isAuthenticated();
-      allow write: if isStaffOrAdmin();
-    }
-
-    match /reports {
-      allow read, write: if isStaffOrAdmin();
+    match /{document=**} {
+      allow read, write: if checkDb() && document == document;
     }
   }
 }

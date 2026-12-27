@@ -421,7 +421,9 @@ class ManagerFragment : Fragment(R.layout.fragment_manager) {
             setPadding(0, p, 0, p)
         }
 
-        val itemsSummary = order.items.joinToString(", ") { "${it.quantity}x ${it.itemName}" }
+        val itemsSummary = order.items.joinToString(", ") { item ->
+            "${item.quantity}x ${item.itemName}" + if (item.instructions.isNotBlank()) " (${item.instructions})" else ""
+        }
         val assignedStaff = order.preparedBy.ifEmpty { "Unassigned" }
 
         val titleTv = TextView(requireContext()).apply {

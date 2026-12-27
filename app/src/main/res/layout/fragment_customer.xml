@@ -144,21 +144,7 @@
                         android:inputType="text" />
                 </com.google.android.material.textfield.TextInputLayout>
 
-                <!-- Category Scroll Tabs -->
-                <HorizontalScrollView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/spacing_small"
-                    android:scrollbars="none">
-
-                    <LinearLayout
-                        android:id="@+id/categoryTabContainer"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal" />
-                </HorizontalScrollView>
-
-                <!-- Menu Items List -->
+                <!-- Menu Items Vertical List -->
                 <LinearLayout
                     android:id="@+id/menuItemsContainer"
                     android:layout_width="match_parent"
@@ -199,6 +185,24 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/spacing_small"
                     android:orientation="vertical" />
+
+                <!-- General Order Instructions Input -->
+                <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/orderInstructionsInputLayout"
+                    style="@style/Widget.BaithakCafe.TextInputLayout"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/spacing_small"
+                    android:hint="@string/general_order_notes_hint">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/orderInstructionsEditText"
+                        style="@style/Widget.BaithakCafe.TextInputEditText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="textCapSentences|textMultiLine"
+                        android:maxLines="2" />
+                </com.google.android.material.textfield.TextInputLayout>
 
                 <View
                     android:layout_width="match_parent"

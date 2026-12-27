@@ -143,7 +143,9 @@ class CashierFragment : Fragment(R.layout.fragment_cashier) {
             setTextColor(requireContext().getColor(R.color.main_text))
         }
 
-        val detailsText = order.items.joinToString(", ") { "${it.quantity}x ${it.itemName}" }
+        val detailsText = order.items.joinToString(", ") { item ->
+            "${item.quantity}x ${item.itemName}" + if (item.instructions.isNotBlank()) " (${item.instructions})" else ""
+        }
         val detailsTv = TextView(requireContext()).apply {
             text = "Items: $detailsText\nSubtotal: PKR ${String.format(locale, "%.2f", order.subtotal)} | Tax(5%): PKR ${String.format(locale, "%.2f", order.tax)}\nTotal Bill: PKR ${String.format(locale, "%.2f", order.totalAmount)} [${order.paymentMethod} - ${order.paymentStatus}]"
             setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall)

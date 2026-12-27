@@ -21,7 +21,7 @@ class FoodDetailFragment : Fragment(R.layout.fragment_food_detail) {
 
     companion object {
         var selectedMenuItemForDetail: MenuItem? = null
-        var onAddToCartCallback: ((MenuItem, Int) -> Unit)? = null
+        var onAddToCartCallback: ((MenuItem, Int, String) -> Unit)? = null
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -58,7 +58,8 @@ class FoodDetailFragment : Fragment(R.layout.fragment_food_detail) {
         binding.addToCartBtn.setOnClickListener {
             val selectedItem = currentMenuItem
             if (selectedItem != null) {
-                onAddToCartCallback?.invoke(selectedItem, quantity)
+                val instructions = binding.instructionsEditText.text?.toString()?.trim() ?: ""
+                onAddToCartCallback?.invoke(selectedItem, quantity, instructions)
                 Toast.makeText(requireContext(), "Added $quantity x ${selectedItem.name} to Cart!", Toast.LENGTH_SHORT).show()
                 findNavController().navigateUp()
             }
