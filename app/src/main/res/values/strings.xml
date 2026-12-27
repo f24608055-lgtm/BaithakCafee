@@ -2,6 +2,8 @@
 <resources>
     <string name="app_name">Baithak Café</string>
     <string name="splash_subtitle">Authentic Taste &amp; Warm Gathering</string>
+    <string name="splash_footer">CRAFTED WITH WARMTH • EST. 2025</string>
+    <string name="login_subtitle">Sign in to your Baithak Café account</string>
     <string name="login">Login</string>
     <string name="register">Register</string>
     <string name="full_name">Full Name</string>

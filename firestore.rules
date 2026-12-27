@@ -26,14 +26,18 @@ service cloud.firestore {
       return isRole('owner');
     }
 
-    function isStaffOrAdmin() {
+    function isManagerOrOwner() {
       return isRole('owner') || isRole('manager');
     }
 
-    // User Profile Rules
+    function isAnyStaff() {
+      return isRole('owner') || isRole('manager') || isRole('cashier') || isRole('kitchen');
+    }
+
+    // User Profiles
     match /users/{userId} {
-      allow read: if isUser(userId) || isStaffOrAdmin();
-      allow create: if isUser(userId) && request.resource.data.role == 'customer';
+      allow read: if isUser(userId) || isAnyStaff();
+      allow create: if isOwnerRole() || (isUser(userId) && request.resource.data.role == 'customer');
       allow update: if isOwnerRole() || (
         isUser(userId) &&
         request.resource.data.role == resource.data.role &&
@@ -42,23 +46,80 @@ service cloud.firestore {
       allow delete: if isOwnerRole();
     }
 
-    // OWNER-ONLY Collections (Financials & Salaries)
-    match /financials {
+    // OWNER-ONLY Financial Collections
+    match /financials/{docId} {
       allow read, write: if isOwnerRole();
     }
 
-    match /salaries {
+    match /salaries/{docId} {
       allow read, write: if isOwnerRole();
     }
 
-    // Operational Collections (Settings & Reports)
-    match /store_settings {
+    match /expenses/{docId} {
+      allow read, write: if isOwnerRole();
+    }
+
+    match /vendors/{docId} {
+      allow read, write: if isOwnerRole();
+    }
+
+    // Menu Catalogue
+    match /menu_items/{docId} {
       allow read: if isAuthenticated();
-      allow write: if isStaffOrAdmin();
+      allow create, update, delete: if isManagerOrOwner();
     }
 
-    match /reports {
-      allow read, write: if isStaffOrAdmin();
+    // Customer Orders
+    match /orders/{docId} {
+      allow read: if isAnyStaff() || (isAuthenticated() && resource.data.customerUid == request.auth.uid);
+      allow create: if isAuthenticated() && (request.resource.data.customerUid == request.auth.uid || isAnyStaff());
+      allow update: if isAnyStaff() || (
+        isAuthenticated() &&
+        resource.data.customerUid == request.auth.uid &&
+        request.resource.data.totalAmount == resource.data.totalAmount &&
+        request.resource.data.paymentStatus == resource.data.paymentStatus
+      );
+      allow delete: if isOwnerRole();
+    }
+
+    // Inventory & Consumption Transactions
+    match /inventory/{docId} {
+      allow read, write: if isManagerOrOwner();
+    }
+
+    match /inventory_transactions/{docId} {
+      allow read, create: if isManagerOrOwner();
+      allow update, delete: if isOwnerRole();
+    }
+
+    // Employee Attendance
+    match /attendance/{docId} {
+      allow read: if isManagerOrOwner() || (isAuthenticated() && resource.data.userUid == request.auth.uid);
+      allow create, update: if isManagerOrOwner() || (isAuthenticated() && request.resource.data.userUid == request.auth.uid);
+      allow delete: if isOwnerRole();
+    }
+
+    // Notifications
+    match /notifications/{docId} {
+      allow read, create, update: if isAuthenticated();
+      allow delete: if isOwnerRole();
+    }
+
+    // Audit & Activity Logs
+    match /activity_logs/{docId} {
+      allow read: if isManagerOrOwner();
+      allow create: if isAuthenticated();
+      allow update, delete: if isOwnerRole();
+    }
+
+    // Operational Settings & Reports
+    match /store_settings/{docId} {
+      allow read: if isAuthenticated();
+      allow write: if isManagerOrOwner();
+    }
+
+    match /reports/{docId} {
+      allow read, write: if isManagerOrOwner();
     }
   }
 }

@@ -11,29 +11,47 @@
         android:layout_height="wrap_content"
         android:padding="@dimen/spacing_large">
 
-        <TextView
-            android:id="@+id/titleTv"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="32dp"
-            android:fontFamily="sans-serif-medium"
-            android:text="@string/qr_table_ordering_title"
-            android:textColor="@color/main_text"
-            android:textSize="@dimen/text_size_title"
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/backBtn"
+            style="@style/Widget.BaithakCafe.Button.Outlined"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginTop="8dp"
+            android:contentDescription="Back"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:padding="0dp"
+            app:icon="@drawable/ic_back"
+            app:iconGravity="textStart"
+            app:iconPadding="0dp"
+            app:iconTint="@color/main_text"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent" />
 
         <TextView
-            android:id="@+id/subtitleTv"
-            android:layout_width="wrap_content"
+            android:id="@+id/titleTv"
+            style="@style/TextAppearance.BaithakCafe.ScreenTitle"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/spacing_small"
+            android:layout_marginTop="@dimen/spacing_medium"
+            android:text="@string/qr_table_ordering_title"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/backBtn" />
+
+        <TextView
+            android:id="@+id/subtitleTv"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
             android:text="@string/qr_table_ordering_subtitle"
             android:textColor="@color/muted_text"
+            android:textSize="@dimen/text_size_medium"
+            app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@id/titleTv" />
 
-        <!-- Interactive Table QR Selector Card -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/tableCard"
             style="@style/Widget.BaithakCafe.Card"
@@ -42,13 +60,14 @@
             android:layout_marginTop="@dimen/spacing_large"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/subtitleTv">
+            app:layout_constraintTop_toBottomOf="@id/subtitleTv"
+            app:layout_constraintWidth_max="480dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="@dimen/spacing_large">
+                android:padding="@dimen/spacing_20">
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -56,36 +75,71 @@
                     android:fontFamily="sans-serif-medium"
                     android:text="@string/select_table_number"
                     android:textColor="@color/main_text"
-                    android:textSize="@dimen/text_size_large" />
+                    android:textSize="15sp" />
 
-                <Spinner
-                    android:id="@+id/tableSpinner"
+                <FrameLayout
                     android:layout_width="match_parent"
-                    android:layout_height="48dp"
-                    android:layout_marginTop="@dimen/spacing_small" />
+                    android:layout_height="52dp"
+                    android:layout_marginTop="@dimen/spacing_small"
+                    android:background="@drawable/bg_surface_inset"
+                    android:paddingHorizontal="12dp">
 
-                <TextView
-                    android:id="@+id/tableTokenTv"
-                    android:layout_width="160dp"
-                    android:layout_height="160dp"
-                    android:layout_gravity="center_horizontal"
-                    android:layout_marginTop="@dimen/spacing_large"
-                    android:background="@color/input_background"
-                    android:drawablePadding="8dp"
-                    android:fontFamily="sans-serif-medium"
+                    <Spinner
+                        android:id="@+id/tableSpinner"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent" />
+                </FrameLayout>
+
+                <!-- QR Pass Preview Box -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/spacing_20"
+                    android:background="@drawable/bg_surface_inset"
                     android:gravity="center"
-                    android:text="@string/table_token_default"
-                    android:textColor="@color/main_text"
-                    android:textSize="11sp"
-                    app:drawableTopCompat="@drawable/ic_launcher_foreground" />
+                    android:orientation="vertical"
+                    android:padding="@dimen/spacing_large">
+
+                    <ImageView
+                        android:layout_width="72dp"
+                        android:layout_height="72dp"
+                        android:contentDescription="@string/qr_code_content_desc"
+                        android:src="@drawable/ic_baithak_logo" />
+
+                    <TextView
+                        android:id="@+id/tableTokenTv"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/spacing_12"
+                        android:background="@drawable/bg_badge_pill"
+                        android:fontFamily="monospace"
+                        android:paddingHorizontal="14dp"
+                        android:paddingVertical="6dp"
+                        android:text="@string/table_token_default"
+                        android:textColor="@color/cafe_primary"
+                        android:textSize="12sp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/spacing_small"
+                        android:gravity="center"
+                        android:text="Your orders will be delivered directly to this table"
+                        android:textColor="@color/muted_text"
+                        android:textSize="12sp" />
+                </LinearLayout>
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/scanQrBtn"
                     style="@style/Widget.BaithakCafe.Button"
                     android:layout_width="match_parent"
                     android:layout_height="@dimen/button_height"
-                    android:layout_marginTop="@dimen/spacing_large"
-                    android:text="@string/scan_qr_open_menu" />
+                    android:layout_marginTop="@dimen/spacing_20"
+                    android:text="@string/scan_qr_open_menu"
+                    app:icon="@drawable/ic_qr_code"
+                    app:iconGravity="textStart"
+                    app:iconPadding="10dp"
+                    app:iconTint="@color/cafe_on_primary" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

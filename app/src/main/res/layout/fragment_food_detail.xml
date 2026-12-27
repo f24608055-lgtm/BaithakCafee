@@ -1,216 +1,282 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/cafe_background"
-    android:fillViewport="true">
+    android:background="@color/cafe_background">
 
-    <androidx.constraintlayout.widget.ConstraintLayout
-        android:layout_width="match_parent"
+    <!-- Top Bar -->
+    <LinearLayout
+        android:id="@+id/detailTopBar"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:padding="@dimen/spacing_large">
+        android:background="@color/card_background"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="@dimen/spacing_medium"
+        android:paddingVertical="@dimen/spacing_12"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/backButton"
             style="@style/Widget.BaithakCafe.Button.Outlined"
-            android:layout_width="wrap_content"
+            android:layout_width="40dp"
             android:layout_height="40dp"
-            android:layout_marginTop="24dp"
-            android:text="@string/back_to_menu"
-            android:textSize="12sp"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent" />
+            android:contentDescription="@string/back_to_menu"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:padding="0dp"
+            app:cornerRadius="100dp"
+            app:icon="@drawable/ic_back"
+            app:iconGravity="textStart"
+            app:iconPadding="0dp"
+            app:iconTint="@color/main_text" />
 
-        <!-- 3D Model / Asset Display Card -->
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/imageCard"
-            style="@style/Widget.BaithakCafe.Card"
-            android:layout_width="0dp"
-            android:layout_height="220dp"
-            android:layout_marginTop="@dimen/spacing_medium"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/backButton">
-
-            <androidx.constraintlayout.widget.ConstraintLayout
-                android:layout_width="match_parent"
-                android:layout_height="match_parent">
-
-                <ImageView
-                    android:id="@+id/foodImageView"
-                    android:layout_width="140dp"
-                    android:layout_height="140dp"
-                    android:contentDescription="@string/food_asset_content_desc"
-                    android:src="@drawable/ic_food_chai"
-                    app:layout_constraintBottom_toBottomOf="parent"
-                    app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintStart_toStartOf="parent"
-                    app:layout_constraintTop_toTopOf="parent" />
-
-                <TextView
-                    android:id="@+id/badge3dTv"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_margin="12dp"
-                    android:background="@color/cafe_primary"
-                    android:fontFamily="sans-serif-medium"
-                    android:paddingHorizontal="10dp"
-                    android:paddingVertical="4dp"
-                    android:text="@string/model_available_badge"
-                    android:textColor="@color/white"
-                    android:textSize="11sp"
-                    app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintTop_toTopOf="parent" />
-            </androidx.constraintlayout.widget.ConstraintLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- Food Details Card -->
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/detailsCard"
-            style="@style/Widget.BaithakCafe.Card"
+        <TextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/spacing_medium"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/imageCard">
+            android:layout_marginStart="12dp"
+            android:layout_weight="1"
+            android:fontFamily="serif"
+            android:text="Dish Details"
+            android:textColor="@color/main_text"
+            android:textSize="18sp"
+            android:textStyle="bold" />
 
-            <LinearLayout
+        <TextView
+            android:id="@+id/availabilityTv"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_badge_pill"
+            android:fontFamily="sans-serif-medium"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="5dp"
+            android:text="@string/availability_default"
+            android:textColor="@color/cafe_success"
+            android:textSize="11sp" />
+    </LinearLayout>
+
+    <View
+        android:id="@+id/topBarDivider"
+        android:layout_width="0dp"
+        android:layout_height="1dp"
+        android:background="@color/divider_color"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/detailTopBar" />
+
+    <androidx.core.widget.NestedScrollView
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:fillViewport="true"
+        app:layout_constraintBottom_toTopOf="@id/actionCard"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/topBarDivider">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="@dimen/spacing_medium">
+
+            <!-- Hero Food Showcase -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/imageCard"
+                style="@style/Widget.BaithakCafe.Card.Surface"
+                android:layout_width="match_parent"
+                android:layout_height="240dp"
+                app:cardCornerRadius="20dp">
+
+                <androidx.constraintlayout.widget.ConstraintLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent">
+
+                    <ImageView
+                        android:id="@+id/foodImageView"
+                        android:layout_width="156dp"
+                        android:layout_height="156dp"
+                        android:contentDescription="@string/food_asset_content_desc"
+                        android:src="@drawable/ic_food_chai"
+                        app:layout_constraintBottom_toBottomOf="parent"
+                        app:layout_constraintEnd_toEndOf="parent"
+                        app:layout_constraintStart_toStartOf="parent"
+                        app:layout_constraintTop_toTopOf="parent" />
+
+                    <TextView
+                        android:id="@+id/badge3dTv"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_margin="12dp"
+                        android:background="@drawable/bg_badge_pill"
+                        android:fontFamily="sans-serif-medium"
+                        android:paddingHorizontal="12dp"
+                        android:paddingVertical="5dp"
+                        android:text="@string/model_available_badge"
+                        android:textColor="@color/cafe_primary"
+                        android:textSize="11sp"
+                        app:layout_constraintBottom_toBottomOf="parent"
+                        app:layout_constraintEnd_toEndOf="parent" />
+                </androidx.constraintlayout.widget.ConstraintLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Details Card -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/detailsCard"
+                style="@style/Widget.BaithakCafe.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="@dimen/spacing_medium">
+                android:layout_marginTop="@dimen/spacing_medium">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
+                    android:orientation="vertical"
+                    android:padding="@dimen/spacing_20">
 
                     <TextView
                         android:id="@+id/foodNameTv"
-                        android:layout_width="0dp"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:fontFamily="sans-serif-medium"
+                        android:fontFamily="serif"
                         android:text="@string/food_name_default"
                         android:textColor="@color/main_text"
-                        android:textSize="@dimen/text_size_xlarge" />
+                        android:textSize="22sp"
+                        android:textStyle="bold" />
 
                     <TextView
-                        android:id="@+id/availabilityTv"
+                        android:id="@+id/categoryPriceTv"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:fontFamily="sans-serif-medium"
+                        android:text="@string/category_price_default"
+                        android:textColor="@color/cafe_gold_dark"
+                        android:textSize="14sp" />
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginVertical="@dimen/spacing_medium"
+                        android:background="@color/divider_color" />
+
+                    <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:fontFamily="sans-serif-medium"
-                        android:text="@string/availability_default"
-                        android:textColor="@color/cafe_primary"
-                        android:textSize="12sp" />
+                        android:text="About this dish"
+                        android:textColor="@color/main_text"
+                        android:textSize="14sp" />
+
+                    <TextView
+                        android:id="@+id/descriptionTv"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:lineSpacingExtra="3dp"
+                        android:text="@string/description_text_default"
+                        android:textColor="@color/secondary_text"
+                        android:textSize="14sp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/spacing_medium"
+                        android:background="@drawable/bg_surface_inset"
+                        android:orientation="vertical"
+                        android:padding="14dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-medium"
+                            android:text="Key Ingredients"
+                            android:textColor="@color/main_text"
+                            android:textSize="13sp" />
+
+                        <TextView
+                            android:id="@+id/ingredientsTv"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:lineSpacingExtra="2dp"
+                            android:text="@string/ingredients_text_default"
+                            android:textColor="@color/muted_text"
+                            android:textSize="13sp" />
+                    </LinearLayout>
                 </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
 
-                <TextView
-                    android:id="@+id/categoryPriceTv"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/spacing_micro"
-                    android:fontFamily="sans-serif-medium"
-                    android:text="@string/category_price_default"
-                    android:textColor="@color/muted_text"
-                    android:textSize="@dimen/text_size_medium" />
+    <!-- Bottom Sticky Quantity & Add-to-Cart Bar -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/actionCard"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        app:cardBackgroundColor="@color/card_background"
+        app:cardCornerRadius="0dp"
+        app:cardElevation="4dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:strokeColor="@color/divider_color"
+        app:strokeWidth="1dp">
 
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:layout_marginVertical="@dimen/spacing_small"
-                    android:background="@color/input_background" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="sans-serif-medium"
-                    android:text="@string/description_label"
-                    android:textColor="@color/main_text" />
-
-                <TextView
-                    android:id="@+id/descriptionTv"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/spacing_micro"
-                    android:text="@string/description_text_default"
-                    android:textColor="@color/muted_text" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/spacing_small"
-                    android:fontFamily="sans-serif-medium"
-                    android:text="@string/ingredients_label"
-                    android:textColor="@color/main_text" />
-
-                <TextView
-                    android:id="@+id/ingredientsTv"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/spacing_micro"
-                    android:text="@string/ingredients_text_default"
-                    android:textColor="@color/muted_text" />
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- Quantity & Add to Cart Action Card -->
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/actionCard"
-            style="@style/Widget.BaithakCafe.Card"
-            android:layout_width="0dp"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/spacing_medium"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/detailsCard">
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="@dimen/spacing_medium"
+            android:paddingVertical="@dimen/spacing_12">
 
-            <LinearLayout
-                android:layout_width="match_parent"
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/decrementBtn"
+                style="@style/Widget.BaithakCafe.Button.Outlined"
+                android:layout_width="42dp"
+                android:layout_height="44dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minWidth="0dp"
+                android:padding="0dp"
+                android:text="@string/btn_minus"
+                android:textSize="18sp" />
+
+            <TextView
+                android:id="@+id/quantityTv"
+                android:layout_width="36dp"
                 android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:padding="@dimen/spacing_medium">
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:text="@string/quantity_default"
+                android:textColor="@color/main_text"
+                android:textSize="17sp" />
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/decrementBtn"
-                    style="@style/Widget.BaithakCafe.Button.Outlined"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:text="@string/btn_minus"
-                    android:textSize="18sp" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/incrementBtn"
+                style="@style/Widget.BaithakCafe.Button.Outlined"
+                android:layout_width="42dp"
+                android:layout_height="44dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minWidth="0dp"
+                android:padding="0dp"
+                android:text="@string/btn_plus"
+                android:textSize="18sp" />
 
-                <TextView
-                    android:id="@+id/quantityTv"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="16dp"
-                    android:fontFamily="sans-serif-medium"
-                    android:text="@string/quantity_default"
-                    android:textColor="@color/main_text"
-                    android:textSize="18sp" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/addToCartBtn"
+                style="@style/Widget.BaithakCafe.Button"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/button_height"
+                android:layout_marginStart="@dimen/spacing_12"
+                android:layout_weight="1"
+                android:text="@string/add_to_cart" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/incrementBtn"
-                    style="@style/Widget.BaithakCafe.Button.Outlined"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:text="@string/btn_plus"
-                    android:textSize="18sp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/addToCartBtn"
-                    style="@style/Widget.BaithakCafe.Button"
-                    android:layout_width="0dp"
-                    android:layout_height="@dimen/button_height"
-                    android:layout_marginStart="16dp"
-                    android:layout_weight="1"
-                    android:text="@string/add_to_cart" />
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-    </androidx.constraintlayout.widget.ConstraintLayout>
-</androidx.core.widget.NestedScrollView>
+</androidx.constraintlayout.widget.ConstraintLayout>

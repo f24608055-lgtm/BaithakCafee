@@ -115,7 +115,7 @@ class FoodDetailFragment : Fragment(R.layout.fragment_food_detail) {
             "ic_food_lava_cake" -> R.drawable.ic_food_lava_cake
             "ic_food_cold_drink" -> R.drawable.ic_food_cold_drink
             "ic_food_biryani" -> R.drawable.ic_food_biryani
-            else -> R.drawable.ic_launcher_foreground
+            else -> R.drawable.ic_baithak_logo
         }
     }
 

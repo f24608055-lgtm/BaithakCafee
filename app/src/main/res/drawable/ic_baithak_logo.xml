@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <!-- Espresso Medallion -->
+    <path
+        android:fillColor="#302720"
+        android:pathData="M48,48m-44,0a44,44 0,1 1,88 0a44,44 0,1 1,-88 0" />
+    <!-- Inner Brass Ring -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M48,48m-39,0a39,39 0,1 1,78 0a39,39 0,1 1,-78 0"
+        android:strokeWidth="1.6"
+        android:strokeColor="#B88A44" />
+    <!-- Steam wisps -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M39,35 C37,31 41,27 39,23"
+        android:strokeWidth="2.4"
+        android:strokeColor="#E8C991"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M48,33 C46,28 50,24 48,19"
+        android:strokeWidth="2.6"
+        android:strokeColor="#F5EFE6"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M57,35 C55,31 59,27 57,23"
+        android:strokeWidth="2.4"
+        android:strokeColor="#E8C991"
+        android:strokeLineCap="round" />
+    <!-- Cup handle -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M62,43 C69,43 69,55 60.5,56"
+        android:strokeWidth="3.2"
+        android:strokeColor="#E8C991"
+        android:strokeLineCap="round" />
+    <!-- Cup body -->
+    <path
+        android:fillColor="#F5EFE6"
+        android:pathData="M30,40 L63,40 L61.2,53.5 C60.1,60.3 54.4,65 46.5,65 C38.6,65 32.9,60.3 31.8,53.5 Z" />
+    <!-- Rim -->
+    <path
+        android:fillColor="#B88A44"
+        android:pathData="M28.5,40 C28.5,38.7 29.5,38 31,38 L62,38 C63.5,38 64.5,38.7 64.5,40 C64.5,41.1 63.5,41.8 62,41.8 L31,41.8 C29.5,41.8 28.5,41.1 28.5,40 Z" />
+    <!-- Saucer -->
+    <path
+        android:fillColor="#E8C991"
+        android:pathData="M23.5,68 C23.5,66.7 24.8,65.8 26.8,65.8 L66.2,65.8 C68.2,65.8 69.5,66.7 69.5,68 C69.5,70.5 60.4,73 46.5,73 C32.6,73 23.5,70.5 23.5,68 Z" />
+</vector>

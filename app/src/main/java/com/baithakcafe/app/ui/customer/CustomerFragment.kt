@@ -10,6 +10,7 @@ import android.view.View
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.RadioButton
 import android.widget.TextView
 import android.widget.Toast
@@ -23,6 +24,7 @@ import com.baithakcafe.app.data.models.User
 import com.baithakcafe.app.data.remote.AuthManager
 import com.baithakcafe.app.data.remote.DashboardRepository
 import com.baithakcafe.app.databinding.FragmentCustomerBinding
+import com.baithakcafe.app.ui.components.CafeUiHelper
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.firebase.firestore.ListenerRegistration
@@ -37,7 +39,9 @@ class CustomerFragment : Fragment(R.layout.fragment_customer) {
     private var ordersListener: ListenerRegistration? = null
     private var currentUser: User? = null
 
-    private val cartItems = mutableMapOf<MenuItem, Int>()
+    // Keyed safely by MenuItem.id so updates to MenuItem fields never create duplicate cart rows
+    private val cartItems = linkedMapOf<String, Pair<MenuItem, Int>>()
+    private var allMenuItems: List<MenuItem> = emptyList()
     private var selectedCategory = "All"
     private var currentSearchQuery = ""
 
@@ -46,15 +50,15 @@ class CustomerFragment : Fragment(R.layout.fragment_customer) {
         _binding = FragmentCustomerBinding.bind(view)
 
         FoodDetailFragment.onAddToCartCallback = { item, quantity ->
-            cartItems[item] = (cartItems[item] ?: 0) + quantity
-            updateCartUI()
+            addItemToCart(item, quantity)
         }
 
-        // Backend role verification for Customer portal
+        updateCartUI()
+
         AuthManager.verifyRole(
             allowedRoles = listOf("customer", "cashier", "manager", "owner"),
             onAuthorized = { user ->
-                if (!isAdded) return@verifyRole
+                if (!isAdded || _binding == null) return@verifyRole
                 currentUser = user
                 setupCustomerUI(user)
                 setupCategoryTabs()
@@ -69,6 +73,16 @@ class CustomerFragment : Fragment(R.layout.fragment_customer) {
             }
         )
 
+        binding.changeTableQrBtn.setOnClickListener {
+            findNavController().navigate(R.id.action_customer_to_qrScanner)
+        }
+
+        binding.viewCartBtn.setOnClickListener {
+            binding.customerScrollView.post {
+                binding.customerScrollView.smoothScrollTo(0, binding.cartCard.top)
+            }
+        }
+
         binding.placeOrderButton.setOnClickListener {
             promptAndPlaceOrder()
         }
@@ -80,12 +94,23 @@ class CustomerFragment : Fragment(R.layout.fragment_customer) {
         }
     }
 
+    private fun addItemToCart(item: MenuItem, quantity: Int) {
+        val key = item.id.ifEmpty { item.name }
+        val existing = cartItems[key]
+        val newQty = (existing?.second ?: 0) + quantity
+        cartItems[key] = Pair(item, newQty)
+        if (_binding != null && isAdded) {
+            updateCartUI()
+        }
+    }
+
     private fun setupCustomerUI(user: User) {
         val tableNum = QrTableScannerFragment.activeTableNumber
         val tableToken = QrTableScannerFragment.activeTableToken
-        binding.welcomeTextView.text = getString(R.string.welcome_format, user.name.ifEmpty { "Valued Customer" })
-        binding.emailTextView.text = "${user.email} • QR Scanned: $tableNum ($tableToken)"
-        binding.roleTextView.text = getString(R.string.role_format, user.role.replaceFirstChar { it.uppercase() })
+        binding.welcomeTextView.text = getString(R.string.welcome_format, user.name.ifEmpty { "Valued Guest" })
+        binding.emailTextView.text = "${user.email} • $tableNum ($tableToken)"
+        binding.roleTextView.text = user.role.replaceFirstChar { it.uppercase() }
+        binding.changeTableQrBtn.text = tableNum
     }
 
     private fun setupSearchInput() {
@@ -93,7 +118,7 @@ class CustomerFragment : Fragment(R.layout.fragment_customer) {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
                 currentSearchQuery = s?.toString()?.trim() ?: ""
-                loadMenuData()
+                renderFilteredMenu()
             }
             override fun afterTextChanged(s: Editable?) {}
         })
@@ -114,16 +139,39 @@ class CustomerFragment : Fragment(R.layout.fragment_customer) {
         )
 
         for (cat in categories) {
-            val tabBtn = MaterialButton(requireContext(), null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            val isSelected = cat == selectedCategory
+            val tabBtn = MaterialButton(
+                requireContext(),
+                null,
+                if (isSelected) com.google.android.material.R.attr.materialButtonStyle
+                else com.google.android.material.R.attr.materialButtonOutlinedStyle
+            ).apply {
                 text = cat
-                textSize = 11f
-                val params = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                    marginEnd = (8 * resources.displayMetrics.density).toInt()
+                textSize = 12f
+                isAllCaps = false
+                insetTop = 0
+                insetBottom = 0
+                cornerRadius = dp(100)
+                setPadding(dp(14), 0, dp(14), 0)
+                minWidth = 0
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    dp(36)
+                ).apply {
+                    marginEnd = dp(8)
                 }
-                layoutParams = params
+                if (isSelected) {
+                    setBackgroundColor(requireContext().getColor(R.color.cafe_primary))
+                    setTextColor(requireContext().getColor(R.color.cafe_on_primary))
+                } else {
+                    setBackgroundColor(requireContext().getColor(R.color.card_background))
+                    strokeColor = android.content.res.ColorStateList.valueOf(requireContext().getColor(R.color.border_subtle))
+                    setTextColor(requireContext().getColor(R.color.main_text))
+                }
                 setOnClickListener {
                     selectedCategory = cat
-                    loadMenuData()
+                    setupCategoryTabs()
+                    renderFilteredMenu()
                 }
             }
             binding.categoryTabContainer.addView(tabBtn)
@@ -132,212 +180,297 @@ class CustomerFragment : Fragment(R.layout.fragment_customer) {
 
     private fun loadMenuData() {
         menuListener?.remove()
-        menuListener = DashboardRepository.observeMenuItems(selectedCategory, currentSearchQuery) { items ->
-            if (!isAdded) return@observeMenuItems
-            binding.menuItemsContainer.removeAllViews()
+        menuListener = DashboardRepository.observeMenuItems("All", "") { items ->
+            if (!isAdded || _binding == null) return@observeMenuItems
+            allMenuItems = items
+            renderFilteredMenu()
+        }
+    }
 
-            if (items.isEmpty()) {
-                val emptyTv = TextView(requireContext()).apply {
-                    text = "No food items found matching criteria."
-                    setTextColor(requireContext().getColor(R.color.muted_text))
-                    setPadding(0, 16, 0, 16)
-                }
-                binding.menuItemsContainer.addView(emptyTv)
-            } else {
-                for (item in items) {
-                    addMenuItemCard(item)
-                }
+    private fun renderFilteredMenu() {
+        if (!isAdded || _binding == null) return
+        binding.menuItemsContainer.removeAllViews()
+
+        var filtered = allMenuItems
+        if (selectedCategory != "All") {
+            filtered = filtered.filter { it.category.equals(selectedCategory, ignoreCase = true) }
+        }
+        if (currentSearchQuery.isNotEmpty()) {
+            val q = currentSearchQuery.lowercase()
+            filtered = filtered.filter {
+                it.name.lowercase().contains(q) ||
+                    it.description.lowercase().contains(q) ||
+                    it.ingredients.lowercase().contains(q) ||
+                    it.category.lowercase().contains(q)
+            }
+        }
+
+        if (filtered.isEmpty()) {
+            binding.menuItemsContainer.addView(
+                CafeUiHelper.createEmptyStateText(requireContext(), "No dishes found matching your filter.")
+            )
+        } else {
+            for (item in filtered) {
+                addMenuItemCard(item)
             }
         }
     }
 
     private fun addMenuItemCard(item: MenuItem) {
-        val locale = Locale.getDefault()
-        val cardLayout = LinearLayout(requireContext()).apply {
-            orientation = LinearLayout.VERTICAL
-            val paddingPx = (12 * resources.displayMetrics.density).toInt()
-            setPadding(0, paddingPx, 0, paddingPx)
-        }
+        val (card, cardLayout) = CafeUiHelper.createItemCard(requireContext(), paddingDp = 14, bottomMarginDp = 12)
 
         val topRow = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
 
-        val foodImage = ImageView(requireContext()).apply {
-            val resId = getDrawableId(item.imageResName)
-            setImageResource(resId)
-            val sizePx = (56 * resources.displayMetrics.density).toInt()
-            layoutParams = LinearLayout.LayoutParams(sizePx, sizePx).apply {
-                marginEnd = (12 * resources.displayMetrics.density).toInt()
+        val imageFrame = android.widget.FrameLayout(requireContext()).apply {
+            setBackgroundResource(R.drawable.bg_surface_inset)
+            val p = dp(8)
+            setPadding(p, p, p, p)
+            layoutParams = LinearLayout.LayoutParams(dp(68), dp(68)).apply {
+                marginEnd = dp(14)
             }
         }
+        val foodImage = ImageView(requireContext()).apply {
+            setImageResource(getDrawableId(item.imageResName))
+            layoutParams = android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        }
+        imageFrame.addView(foodImage)
 
         val textInfo = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
 
-        val nameTv = TextView(requireContext()).apply {
-            val badge3d = if (item.is3dAvailable) " [3D Model]" else ""
-            text = "${item.name}$badge3d"
-            setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium)
+        val titleRow = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        titleRow.addView(TextView(requireContext()).apply {
+            text = item.name
             setTextColor(requireContext().getColor(R.color.main_text))
+            textSize = 15f
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        if (item.is3dAvailable) {
+            titleRow.addView(
+                CafeUiHelper.createStatusPill(
+                    requireContext(),
+                    "3D",
+                    R.color.cafe_primary,
+                    R.color.cafe_gold_soft,
+                    R.color.cafe_gold_border
+                )
+            )
         }
 
-        val priceCategoryTv = TextView(requireContext()).apply {
-            val availText = if (item.isAvailable) "Available" else "UNAVAILABLE"
-            text = "Category: ${item.category} • PKR ${String.format(locale, "%.2f", item.price)}\nStatus: $availText"
-            setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall)
-            setTextColor(if (item.isAvailable) requireContext().getColor(R.color.muted_text) else requireContext().getColor(R.color.cafe_error))
+        val metaRow = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(4), 0, dp(4))
         }
-
-        val descTv = TextView(requireContext()).apply {
-            text = item.description
-            setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall)
+        metaRow.addView(TextView(requireContext()).apply {
+            text = item.category
             setTextColor(requireContext().getColor(R.color.muted_text))
+            textSize = 12f
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        val availLabel = if (item.isAvailable) "Available" else "Out of Stock"
+        val (availFg, availBg, _) = CafeUiHelper.statusStyleFor(availLabel)
+        metaRow.addView(CafeUiHelper.createStatusPill(requireContext(), availLabel, availFg, availBg))
+
+        textInfo.addView(titleRow)
+        textInfo.addView(metaRow)
+
+        if (item.description.isNotEmpty()) {
+            textInfo.addView(TextView(requireContext()).apply {
+                text = item.description
+                setTextColor(requireContext().getColor(R.color.secondary_text))
+                textSize = 12.5f
+                maxLines = 2
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            })
         }
 
-        textInfo.addView(nameTv)
-        textInfo.addView(priceCategoryTv)
-        textInfo.addView(descTv)
-
-        topRow.addView(foodImage)
+        topRow.addView(imageFrame)
         topRow.addView(textInfo)
 
-        val buttonRow = LinearLayout(requireContext()).apply {
+        val bottomRow = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.HORIZONTAL
-            val marginTopPx = (8 * resources.displayMetrics.density).toInt()
-            setPadding(0, marginTopPx, 0, 0)
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(12), 0, 0)
         }
 
+        bottomRow.addView(TextView(requireContext()).apply {
+            text = CafeUiHelper.formatPkr(item.price)
+            setTextColor(requireContext().getColor(R.color.cafe_primary))
+            textSize = 15f
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+
         val viewDetailsBtn = MaterialButton(requireContext(), null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-            text = "View 3D & Ingredients"
-            textSize = 11f
+            text = "Details"
+            textSize = 12f
+            isAllCaps = false
+            insetTop = 0
+            insetBottom = 0
+            cornerRadius = dp(10)
+            strokeColor = android.content.res.ColorStateList.valueOf(requireContext().getColor(R.color.border_subtle))
+            setTextColor(requireContext().getColor(R.color.main_text))
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(36))
             setOnClickListener {
                 FoodDetailFragment.selectedMenuItemForDetail = item
                 findNavController().navigate(R.id.action_customer_to_detail)
             }
         }
 
-        val addToCartBtn = MaterialButton(requireContext(), null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-            text = "Add to Cart"
-            textSize = 11f
+        val addToCartBtn = MaterialButton(requireContext(), null, com.google.android.material.R.attr.materialButtonStyle).apply {
+            text = if (item.isAvailable) "+ Add" else "Unavailable"
+            textSize = 12f
+            isAllCaps = false
             isEnabled = item.isAvailable
-            val params = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                marginStart = (8 * resources.displayMetrics.density).toInt()
+            insetTop = 0
+            insetBottom = 0
+            cornerRadius = dp(10)
+            setBackgroundColor(requireContext().getColor(if (item.isAvailable) R.color.cafe_primary else R.color.disabled_elements))
+            setTextColor(requireContext().getColor(R.color.cafe_on_primary))
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(36)).apply {
+                marginStart = dp(8)
             }
-            layoutParams = params
             setOnClickListener {
-                cartItems[item] = (cartItems[item] ?: 0) + 1
-                updateCartUI()
+                addItemToCart(item, 1)
                 Toast.makeText(requireContext(), "Added ${item.name} to Cart", Toast.LENGTH_SHORT).show()
             }
         }
 
-        buttonRow.addView(viewDetailsBtn)
-        buttonRow.addView(addToCartBtn)
+        bottomRow.addView(viewDetailsBtn)
+        bottomRow.addView(addToCartBtn)
 
         cardLayout.addView(topRow)
-        cardLayout.addView(buttonRow)
+        cardLayout.addView(bottomRow)
 
-        val divider = View(requireContext()).apply {
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1).apply {
-                setMargins(0, (8 * resources.displayMetrics.density).toInt(), 0, 0)
-            }
-            setBackgroundColor(requireContext().getColor(R.color.input_background))
-        }
-
-        binding.menuItemsContainer.addView(cardLayout)
-        binding.menuItemsContainer.addView(divider)
+        binding.menuItemsContainer.addView(card)
     }
 
     private fun updateCartUI() {
-        val locale = Locale.getDefault()
         binding.cartItemsContainer.removeAllViews()
         var subtotal = 0.0
 
         if (cartItems.isEmpty()) {
-            val emptyTv = TextView(requireContext()).apply {
-                text = "Your shopping cart is currently empty."
-                setTextColor(requireContext().getColor(R.color.muted_text))
-                setPadding(0, 16, 0, 16)
-            }
-            binding.cartItemsContainer.addView(emptyTv)
+            binding.cartItemsContainer.addView(
+                CafeUiHelper.createEmptyStateText(requireContext(), "Your cart is currently empty. Add dishes from the menu above.")
+            )
+            binding.stickyCartBar.visibility = View.GONE
         } else {
-            for ((item, qty) in cartItems.toMap()) {
+            val totalCount = cartItems.values.sumOf { it.second }
+            for ((key, pair) in cartItems.toMap()) {
+                val (item, qty) = pair
                 val itemSubtotal = item.price * qty
                 subtotal += itemSubtotal
+
+                val (rowCard, rowContainer) = CafeUiHelper.createItemCard(
+                    requireContext(),
+                    bgColorRes = R.color.cafe_background,
+                    paddingDp = 12,
+                    bottomMarginDp = 8
+                )
 
                 val cartRowLayout = LinearLayout(requireContext()).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
-                    val paddingPx = (6 * resources.displayMetrics.density).toInt()
-                    setPadding(0, paddingPx, 0, paddingPx)
                 }
 
-                val itemInfoTv = TextView(requireContext()).apply {
-                    text = "${item.name} x $qty\nPKR ${String.format(locale, "%.2f", itemSubtotal)}"
-                    setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall)
+                cartRowLayout.addView(TextView(requireContext()).apply {
+                    text = "${item.name}\n${CafeUiHelper.formatPkr(itemSubtotal)}"
                     setTextColor(requireContext().getColor(R.color.main_text))
+                    textSize = 13f
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                }
+                })
 
                 val decBtn = MaterialButton(requireContext(), null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-                    text = "-"
-                    textSize = 12f
-                    layoutParams = LinearLayout.LayoutParams((36 * resources.displayMetrics.density).toInt(), (36 * resources.displayMetrics.density).toInt())
+                    text = "−"
+                    textSize = 14f
+                    insetTop = 0
+                    insetBottom = 0
+                    minWidth = 0
+                    minimumWidth = 0
+                    setPadding(0, 0, 0, 0)
+                    cornerRadius = dp(8)
+                    layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
                     setOnClickListener {
-                        val currentQty = cartItems[item] ?: 1
-                        if (currentQty > 1) {
-                            cartItems[item] = currentQty - 1
-                        } else {
-                            cartItems.remove(item)
-                        }
+                        if (qty > 1) cartItems[key] = Pair(item, qty - 1) else cartItems.remove(key)
                         updateCartUI()
                     }
                 }
 
+                val qtyLabel = TextView(requireContext()).apply {
+                    text = qty.toString()
+                    setTextColor(requireContext().getColor(R.color.main_text))
+                    textSize = 14f
+                    gravity = Gravity.CENTER
+                    typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+                    layoutParams = LinearLayout.LayoutParams(dp(28), LinearLayout.LayoutParams.WRAP_CONTENT)
+                }
+
                 val incBtn = MaterialButton(requireContext(), null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
                     text = "+"
-                    textSize = 12f
-                    val params = LinearLayout.LayoutParams((36 * resources.displayMetrics.density).toInt(), (36 * resources.displayMetrics.density).toInt()).apply {
-                        marginStart = (4 * resources.displayMetrics.density).toInt()
-                    }
-                    layoutParams = params
+                    textSize = 14f
+                    insetTop = 0
+                    insetBottom = 0
+                    minWidth = 0
+                    minimumWidth = 0
+                    setPadding(0, 0, 0, 0)
+                    cornerRadius = dp(8)
+                    layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
                     setOnClickListener {
-                        cartItems[item] = (cartItems[item] ?: 0) + 1
+                        cartItems[key] = Pair(item, qty + 1)
                         updateCartUI()
                     }
                 }
 
                 val removeBtn = MaterialButton(requireContext(), null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
                     text = "Remove"
-                    textSize = 10f
-                    val params = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, (36 * resources.displayMetrics.density).toInt()).apply {
-                        marginStart = (4 * resources.displayMetrics.density).toInt()
-                    }
-                    layoutParams = params
+                    textSize = 11f
+                    isAllCaps = false
+                    insetTop = 0
+                    insetBottom = 0
+                    minWidth = 0
+                    minimumWidth = 0
+                    cornerRadius = dp(8)
+                    setPadding(dp(8), 0, dp(8), 0)
+                    setTextColor(requireContext().getColor(R.color.cafe_error))
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(34)).apply { marginStart = dp(6) }
                     setOnClickListener {
-                        cartItems.remove(item)
+                        cartItems.remove(key)
                         updateCartUI()
                     }
                 }
 
-                cartRowLayout.addView(itemInfoTv)
                 cartRowLayout.addView(decBtn)
+                cartRowLayout.addView(qtyLabel)
                 cartRowLayout.addView(incBtn)
                 cartRowLayout.addView(removeBtn)
-
-                binding.cartItemsContainer.addView(cartRowLayout)
+                rowContainer.addView(cartRowLayout)
+                binding.cartItemsContainer.addView(rowCard)
             }
+
+            val taxPreview = subtotal * 0.05
+            binding.stickyCartBar.visibility = View.VISIBLE
+            binding.stickyCartSummaryTv.text = "$totalCount ${if (totalCount == 1) "item" else "items"} in cart"
+            binding.stickyCartTotalTv.text = CafeUiHelper.formatPkr(subtotal + taxPreview)
         }
 
-        val tax = subtotal * 0.05 // 5% service charge / tax
+        val tax = subtotal * 0.05
         val total = subtotal + tax
 
-        binding.subtotalTv.text = "PKR ${String.format(locale, "%.2f", subtotal)}"
-        binding.cartTotalTv.text = "PKR ${String.format(locale, "%.2f", total)} (Inc. 5% Tax)"
+        binding.subtotalTv.text = "PKR ${String.format(Locale.US, "%,.2f", subtotal)}"
+        binding.cartTotalTv.text = "PKR ${String.format(Locale.US, "%,.2f", total)} (Inc. 5% Tax)"
     }
 
     private fun promptAndPlaceOrder() {
@@ -353,24 +486,23 @@ class CustomerFragment : Fragment(R.layout.fragment_customer) {
             val input = EditText(requireContext()).apply {
                 hint = "Enter Easypaisa TRX Reference (e.g. TRX-94821)"
                 inputType = InputType.TYPE_CLASS_TEXT
-                val p = (16 * resources.displayMetrics.density).toInt()
+                val p = dp(16)
                 setPadding(p, p, p, p)
             }
 
             MaterialAlertDialogBuilder(requireContext())
                 .setTitle("Baithak Café Easypaisa Payment")
-                .setMessage("Please transfer total bill to Baithak Café Easypaisa Account: 0300-1234567 (Title: Baithak Café). Enter your Transaction ID below:")
+                .setMessage("Please transfer total bill to Easypaisa Account: 0300-1234567 (Title: Baithak Café). Enter your Transaction ID below:")
                 .setView(input)
-                .setPositiveButton("Submit Payment") { dialog, _ ->
+                .setPositiveButton("Submit Payment") { _, _ ->
                     val trxRef = input.text.toString().trim()
                     if (trxRef.isEmpty()) {
                         Toast.makeText(requireContext(), "Please enter transaction reference", Toast.LENGTH_SHORT).show()
                     } else {
                         placeCustomerOrder(paymentMethod, "Payment Submitted", trxRef)
                     }
-                    dialog.dismiss()
                 }
-                .setNegativeButton("Cancel") { dialog, _ -> dialog.dismiss() }
+                .setNegativeButton("Cancel", null)
                 .show()
         } else {
             placeCustomerOrder("Cash", "Unpaid", "")
@@ -384,7 +516,7 @@ class CustomerFragment : Fragment(R.layout.fragment_customer) {
         val tableNum = QrTableScannerFragment.activeTableNumber
         val tableToken = QrTableScannerFragment.activeTableToken
 
-        val orderItems = cartItems.map { (item, qty) ->
+        val orderItems = cartItems.values.map { (item, qty) ->
             OrderItem(
                 itemId = item.id,
                 itemName = item.name,
@@ -394,10 +526,9 @@ class CustomerFragment : Fragment(R.layout.fragment_customer) {
             )
         }
 
-        val subtotal = cartItems.entries.sumOf { it.key.price * it.value }
+        val subtotal = cartItems.values.sumOf { it.first.price * it.second }
         val tax = subtotal * 0.05
         val totalAmt = subtotal + tax
-
         val initialStatus = if (paymentMethod == "Easypaisa") "Payment Submitted" else "Awaiting Payment"
 
         val newOrder = Order(
@@ -418,11 +549,10 @@ class CustomerFragment : Fragment(R.layout.fragment_customer) {
         )
 
         binding.placeOrderButton.isEnabled = false
-
         DashboardRepository.placeOrder(
             order = newOrder,
             onSuccess = { orderId ->
-                if (isAdded) {
+                if (isAdded && _binding != null) {
                     binding.placeOrderButton.isEnabled = true
                     cartItems.clear()
                     updateCartUI()
@@ -430,7 +560,7 @@ class CustomerFragment : Fragment(R.layout.fragment_customer) {
                 }
             },
             onFailure = { errorMsg ->
-                if (isAdded) {
+                if (isAdded && _binding != null) {
                     binding.placeOrderButton.isEnabled = true
                     Toast.makeText(requireContext(), "Order Placement Failed: $errorMsg", Toast.LENGTH_LONG).show()
                 }
@@ -441,86 +571,162 @@ class CustomerFragment : Fragment(R.layout.fragment_customer) {
     private fun listenToCustomerOrders() {
         val uid = currentUser?.uid ?: AuthManager.currentUid ?: return
         ordersListener = DashboardRepository.observeOrders { allOrders ->
-            if (!isAdded) return@observeOrders
+            if (!isAdded || _binding == null) return@observeOrders
             binding.activeOrdersContainer.removeAllViews()
 
-            val myActiveOrders = allOrders.filter { it.customerUid == uid && !it.orderStatus.equals("Completed", ignoreCase = true) && !it.orderStatus.equals("Cancelled", ignoreCase = true) }
+            val myActiveOrders = allOrders.filter {
+                it.customerUid == uid &&
+                    !it.orderStatus.equals("Completed", ignoreCase = true) &&
+                    !it.orderStatus.equals("Cancelled", ignoreCase = true)
+            }
 
             if (myActiveOrders.isEmpty()) {
-                val emptyTv = TextView(requireContext()).apply {
-                    text = "No active orders. Select dishes from the menu below!"
-                    setTextColor(requireContext().getColor(R.color.muted_text))
-                    setPadding(0, 16, 0, 16)
-                }
-                binding.activeOrdersContainer.addView(emptyTv)
+                binding.activeOrdersContainer.addView(
+                    CafeUiHelper.createEmptyStateText(requireContext(), "No active orders yet. Select dishes from the menu below.")
+                )
             } else {
                 for (ord in myActiveOrders) {
-                    val orderLayout = LinearLayout(requireContext()).apply {
-                        orientation = LinearLayout.VERTICAL
-                        val p = (8 * resources.displayMetrics.density).toInt()
-                        setPadding(0, p, 0, p)
-                    }
-
-                    val trackTv = TextView(requireContext()).apply {
-                        text = "• Order #${ord.orderId.takeLast(6)} (${ord.tableNumber})\n  Status: ${ord.orderStatus.uppercase()} • Payment: ${ord.paymentStatus} (${ord.paymentMethod})"
-                        setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium)
-                        setTextColor(requireContext().getColor(R.color.cafe_primary))
-                    }
-
-                    orderLayout.addView(trackTv)
-
-                    if (ord.orderStatus.equals("Awaiting Payment", ignoreCase = true)) {
-                        val submitPaymentBtn = MaterialButton(requireContext(), null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-                            text = "Submit ${ord.paymentMethod} Payment"
-                            textSize = 11f
-                            val params = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                                topMargin = (4 * resources.displayMetrics.density).toInt()
-                            }
-                            layoutParams = params
-                            setOnClickListener {
-                                DashboardRepository.updateOrderStatus(ord.orderId, "Payment Submitted", onSuccess = {
-                                    Toast.makeText(requireContext(), "Payment submitted for verification!", Toast.LENGTH_SHORT).show()
-                                }, onFailure = { errorMsg ->
-                                    Toast.makeText(requireContext(), "Error: $errorMsg", Toast.LENGTH_SHORT).show()
-                                })
-                            }
-                        }
-                        orderLayout.addView(submitPaymentBtn)
-                    }
-
-                    val divider = View(requireContext()).apply {
-                        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1).apply {
-                            setMargins(0, (6 * resources.displayMetrics.density).toInt(), 0, 0)
-                        }
-                        setBackgroundColor(requireContext().getColor(R.color.input_background))
-                    }
-
-                    binding.activeOrdersContainer.addView(orderLayout)
-                    binding.activeOrdersContainer.addView(divider)
+                    addActiveOrderCard(ord)
                 }
             }
         }
     }
 
-    private fun getDrawableId(resName: String): Int {
-        return when (resName) {
-            "ic_food_chai" -> R.drawable.ic_food_chai
-            "ic_food_coffee" -> R.drawable.ic_food_coffee
-            "ic_food_halwa_puri" -> R.drawable.ic_food_halwa_puri
-            "ic_food_club_sandwich" -> R.drawable.ic_food_club_sandwich
-            "ic_food_burger" -> R.drawable.ic_food_burger
-            "ic_food_samosa" -> R.drawable.ic_food_samosa
-            "ic_food_lava_cake" -> R.drawable.ic_food_lava_cake
-            "ic_food_cold_drink" -> R.drawable.ic_food_cold_drink
-            "ic_food_biryani" -> R.drawable.ic_food_biryani
-            else -> R.drawable.ic_launcher_foreground
+    private fun addActiveOrderCard(ord: Order) {
+        val (card, orderLayout) = CafeUiHelper.createItemCard(
+            requireContext(),
+            bgColorRes = R.color.cafe_background,
+            paddingDp = 12,
+            bottomMarginDp = 10
+        )
+
+        val progress = when (ord.orderStatus.lowercase()) {
+            "awaiting payment" -> 15
+            "payment submitted", "payment verification" -> 30
+            "pending confirmation", "pending" -> 45
+            "confirmed" -> 60
+            "preparing", "in kitchen" -> 80
+            "ready" -> 95
+            "completed" -> 100
+            else -> 15
         }
+
+        val headerRow = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        headerRow.addView(TextView(requireContext()).apply {
+            text = "Order #${ord.orderId.takeLast(6)} • ${ord.tableNumber}"
+            setTextColor(requireContext().getColor(R.color.main_text))
+            textSize = 14f
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        val (fg, bg, stroke) = CafeUiHelper.statusStyleFor(ord.orderStatus)
+        headerRow.addView(CafeUiHelper.createStatusPill(requireContext(), ord.orderStatus, fg, bg, stroke))
+        orderLayout.addView(headerRow)
+
+        val summary = ord.items.joinToString(", ") { "${it.quantity}x ${it.itemName}" }
+        orderLayout.addView(TextView(requireContext()).apply {
+            text = "$summary\n${CafeUiHelper.formatPkr(ord.totalAmount)} • ${ord.paymentMethod} (${ord.paymentStatus})"
+            setTextColor(requireContext().getColor(R.color.secondary_text))
+            textSize = 12.5f
+            setPadding(0, dp(4), 0, 0)
+        })
+
+        orderLayout.addView(ProgressBar(requireContext(), null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            this.progress = progress
+            progressTintList = android.content.res.ColorStateList.valueOf(requireContext().getColor(R.color.cafe_gold))
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(requireContext().getColor(R.color.divider_color))
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(6)).apply {
+                topMargin = dp(8)
+            }
+        })
+
+        if (ord.orderStatus.equals("Awaiting Payment", ignoreCase = true)) {
+            val btns = LinearLayout(requireContext()).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, dp(10), 0, 0)
+            }
+            val actor = currentUser?.name?.ifEmpty { "Customer" } ?: "Customer"
+            val role = currentUser?.role ?: "customer"
+
+            btns.addView(MaterialButton(requireContext(), null, com.google.android.material.R.attr.materialButtonStyle).apply {
+                text = "Submit ${ord.paymentMethod} Payment"
+                textSize = 11.5f
+                isAllCaps = false
+                insetTop = 0
+                insetBottom = 0
+                cornerRadius = dp(8)
+                setBackgroundColor(requireContext().getColor(R.color.cafe_primary))
+                setTextColor(requireContext().getColor(R.color.cafe_on_primary))
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(34))
+                setOnClickListener {
+                    DashboardRepository.updateOrderStatus(ord.orderId, "Payment Submitted", actor, role, onSuccess = {
+                        if (isAdded) Toast.makeText(requireContext(), "Payment submitted for verification!", Toast.LENGTH_SHORT).show()
+                    }, onFailure = { e ->
+                        if (isAdded) Toast.makeText(requireContext(), "Error: $e", Toast.LENGTH_SHORT).show()
+                    })
+                }
+            })
+
+            btns.addView(MaterialButton(requireContext(), null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+                text = "Cancel"
+                textSize = 11.5f
+                isAllCaps = false
+                insetTop = 0
+                insetBottom = 0
+                cornerRadius = dp(8)
+                setTextColor(requireContext().getColor(R.color.cafe_error))
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(34)).apply { marginStart = dp(8) }
+                setOnClickListener {
+                    MaterialAlertDialogBuilder(requireContext())
+                        .setTitle("Cancel Order #${ord.orderId.takeLast(6)}")
+                        .setMessage("Are you sure you want to cancel this order?")
+                        .setPositiveButton("Cancel Order") { _, _ ->
+                            DashboardRepository.updateOrderStatus(ord.orderId, "Cancelled", actor, role, onSuccess = {
+                                if (isAdded) Toast.makeText(requireContext(), "Order cancelled", Toast.LENGTH_SHORT).show()
+                            }, onFailure = { e ->
+                                if (isAdded) Toast.makeText(requireContext(), "Error: $e", Toast.LENGTH_SHORT).show()
+                            })
+                        }
+                        .setNegativeButton("Keep", null)
+                        .show()
+                }
+            })
+            orderLayout.addView(btns)
+        }
+
+        binding.activeOrdersContainer.addView(card)
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun thinDivider(): View = View(requireContext()).apply {
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1).apply {
+            setMargins(0, dp(4), 0, dp(4))
+        }
+        setBackgroundColor(requireContext().getColor(R.color.divider_color))
+    }
+
+    private fun getDrawableId(resName: String): Int = when (resName) {
+        "ic_food_chai" -> R.drawable.ic_food_chai
+        "ic_food_coffee" -> R.drawable.ic_food_coffee
+        "ic_food_halwa_puri" -> R.drawable.ic_food_halwa_puri
+        "ic_food_club_sandwich" -> R.drawable.ic_food_club_sandwich
+        "ic_food_burger" -> R.drawable.ic_food_burger
+        "ic_food_samosa" -> R.drawable.ic_food_samosa
+        "ic_food_lava_cake" -> R.drawable.ic_food_lava_cake
+        "ic_food_cold_drink" -> R.drawable.ic_food_cold_drink
+        "ic_food_biryani" -> R.drawable.ic_food_biryani
+        else -> R.drawable.ic_baithak_logo
     }
 
     override fun onDestroyView() {
-        super.onDestroyView()
         menuListener?.remove()
         ordersListener?.remove()
+        super.onDestroyView()
         _binding = null
     }
 }

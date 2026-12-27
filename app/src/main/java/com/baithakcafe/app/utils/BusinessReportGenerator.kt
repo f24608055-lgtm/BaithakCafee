@@ -18,24 +18,24 @@ object BusinessReportGenerator {
     private val karachiTz = TimeZone.getTimeZone("Asia/Karachi")
 
     private fun getKarachiDateString(timestamp: Long): String {
-        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).apply { timeZone = karachiTz }
+        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = karachiTz }
         return sdf.format(Date(timestamp))
     }
 
     private fun getKarachiMonthString(timestamp: Long): String {
-        val sdf = SimpleDateFormat("yyyy-MM", Locale.getDefault()).apply { timeZone = karachiTz }
+        val sdf = SimpleDateFormat("yyyy-MM", Locale.US).apply { timeZone = karachiTz }
         return sdf.format(Date(timestamp))
     }
 
     private fun getKarachiYearString(timestamp: Long): String {
-        val sdf = SimpleDateFormat("yyyy", Locale.getDefault()).apply { timeZone = karachiTz }
+        val sdf = SimpleDateFormat("yyyy", Locale.US).apply { timeZone = karachiTz }
         return sdf.format(Date(timestamp))
     }
 
     fun exportAutomatedBusinessReport(
         context: Context,
         timeframeType: String, // "Daily", "Monthly", "Yearly"
-        targetKey: String, // e.g. "2025-05-20", "2025-05", "2025"
+        targetKey: String, // e.g. "2026-12-27", "2026-12", "2026"
         orders: List<Order>,
         expenses: List<Expense>,
         inventory: List<InventoryItem>,
@@ -66,31 +66,40 @@ object BusinessReportGenerator {
         }
         val totalExpenses = filteredExpenses.sumOf { it.amount }
         val netProfitLoss = totalRevenue - totalExpenses
+        val profitMargin = if (totalRevenue > 0) (netProfitLoss / totalRevenue) * 100.0 else 0.0
+        val avgOrderValue = if (verifiedOrders.isNotEmpty()) totalRevenue / verifiedOrders.size else 0.0
 
         val lowStockItems = inventory.filter { it.stockQuantity <= it.reorderLevel }
         val totalVendorPayments = vendors.sumOf { it.amountPaid }
+        val totalVendorRemaining = vendors.sumOf { it.remainingBalance }
 
         val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir
-        val file = File(dir, "Business_Report_${timeframeType}_${targetKey}.csv")
-        val writer = FileWriter(file)
+        if (!dir.exists()) dir.mkdirs()
+        val safeKey = targetKey.replace(Regex("[^a-zA-Z0-9_-]"), "_")
+        val file = File(dir, "Business_Report_${timeframeType}_$safeKey.csv")
 
-        writer.append("Baithak Café Automated Business Report ($timeframeType: $targetKey)\n")
-        writer.append("Metric,Value\n")
-        writer.append("Total Orders Received,${filteredOrders.size}\n")
-        writer.append("Total Completed Orders,${completedOrders.size}\n")
-        writer.append("Total Cancelled Orders,${cancelledOrders.size}\n")
-        writer.append("Total Recognized Revenue (PKR),${String.format(Locale.getDefault(), "%.2f", totalRevenue)}\n")
-        writer.append("Cash Received (PKR),${String.format(Locale.getDefault(), "%.2f", cashRev)}\n")
-        writer.append("Easypaisa Received (PKR),${String.format(Locale.getDefault(), "%.2f", easypaisaRev)}\n")
-        writer.append("Total Operational Expenses (PKR),${String.format(Locale.getDefault(), "%.2f", totalExpenses)}\n")
-        writer.append("Net Operating Profit / (Loss) (PKR),${String.format(Locale.getDefault(), "%.2f", netProfitLoss)}\n")
-        writer.append("Low Stock Items Count,${lowStockItems.size}\n")
-        writer.append("Total Vendor Payments Made (PKR),${String.format(Locale.getDefault(), "%.2f", totalVendorPayments)}\n")
-        writer.append("Report Generation Timezone,Asia/Karachi\n")
-        writer.append("Generated At,\"${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).apply { timeZone = karachiTz }.format(Date())}\"\n")
-
-        writer.flush()
-        writer.close()
+        FileWriter(file).use { writer ->
+            writer.append("Baithak Café Automated Business Report ($timeframeType: $targetKey)\n")
+            writer.append("Metric,Value\n")
+            writer.append("Total Orders Received,${filteredOrders.size}\n")
+            writer.append("Verified Paid Orders,${verifiedOrders.size}\n")
+            writer.append("Total Completed Orders,${completedOrders.size}\n")
+            writer.append("Total Cancelled Orders,${cancelledOrders.size}\n")
+            writer.append("Average Verified Order Value (PKR),${String.format(Locale.US, "%.2f", avgOrderValue)}\n")
+            writer.append("Total Recognized Revenue (PKR),${String.format(Locale.US, "%.2f", totalRevenue)}\n")
+            writer.append("Cash Received (PKR),${String.format(Locale.US, "%.2f", cashRev)}\n")
+            writer.append("Easypaisa Received (PKR),${String.format(Locale.US, "%.2f", easypaisaRev)}\n")
+            writer.append("Total Operational Expenses (PKR),${String.format(Locale.US, "%.2f", totalExpenses)}\n")
+            writer.append("Net Operating Profit / (Loss) (PKR),${String.format(Locale.US, "%.2f", netProfitLoss)}\n")
+            writer.append("Net Profit Margin (%),${String.format(Locale.US, "%.1f", profitMargin)}%\n")
+            writer.append("Low Stock Items Count,${lowStockItems.size}\n")
+            writer.append("Low Stock Items,${CsvExporter.escapeCsv(lowStockItems.joinToString("; ") { "${it.itemName} (${it.stockQuantity} ${it.unit})" })}\n")
+            writer.append("Total Vendor Payments Made (PKR),${String.format(Locale.US, "%.2f", totalVendorPayments)}\n")
+            writer.append("Total Vendor Payables Remaining (PKR),${String.format(Locale.US, "%.2f", totalVendorRemaining)}\n")
+            writer.append("Report Generation Timezone,Asia/Karachi\n")
+            writer.append("Generated At,${CsvExporter.escapeCsv(SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).apply { timeZone = karachiTz }.format(Date()))}\n")
+            writer.flush()
+        }
         return file
     }
 }

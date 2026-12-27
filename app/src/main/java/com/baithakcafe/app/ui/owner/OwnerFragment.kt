@@ -4,10 +4,15 @@ import android.annotation.SuppressLint
 import android.graphics.Color
 import android.os.Bundle
 import android.text.InputType
+import android.view.Gravity
 import android.view.View
+import android.widget.AdapterView
 import android.widget.ArrayAdapter
+import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
@@ -19,6 +24,7 @@ import com.baithakcafe.app.data.models.AttendanceRecord
 import com.baithakcafe.app.data.models.Expense
 import com.baithakcafe.app.data.models.InventoryItem
 import com.baithakcafe.app.data.models.MenuItem
+import com.baithakcafe.app.data.models.NotificationItem
 import com.baithakcafe.app.data.models.Order
 import com.baithakcafe.app.data.models.SalaryRecord
 import com.baithakcafe.app.data.models.User
@@ -28,20 +34,23 @@ import com.baithakcafe.app.data.remote.DashboardRepository
 import com.baithakcafe.app.databinding.FragmentOwnerBinding
 import com.baithakcafe.app.utils.BusinessReportGenerator
 import com.baithakcafe.app.utils.CsvExporter
+import com.github.mikephil.charting.components.XAxis
 import com.github.mikephil.charting.data.BarData
 import com.github.mikephil.charting.data.BarDataSet
 import com.github.mikephil.charting.data.BarEntry
 import com.github.mikephil.charting.data.PieData
 import com.github.mikephil.charting.data.PieDataSet
 import com.github.mikephil.charting.data.PieEntry
+import com.github.mikephil.charting.formatter.IndexAxisValueFormatter
+import com.github.mikephil.charting.formatter.PercentFormatter
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.firebase.firestore.ListenerRegistration
 import java.io.File
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
-import java.util.TimeZone
 
 @SuppressLint("SetTextI18n")
 class OwnerFragment : Fragment(R.layout.fragment_owner) {
@@ -56,6 +65,15 @@ class OwnerFragment : Fragment(R.layout.fragment_owner) {
     private var attendanceListener: ListenerRegistration? = null
     private var activityLogsListener: ListenerRegistration? = null
     private var inventoryListener: ListenerRegistration? = null
+    private var menuListener: ListenerRegistration? = null
+    private var staffListener: ListenerRegistration? = null
+    private var notificationsListener: ListenerRegistration? = null
+
+    private var currentUser: User? = null
+    private var selectedSection: String = "All"
+    private var chartsAnimatedOnce = false
+    private var selectedTimeframe: String = "All Time" // Today, This Month, This Year, All Time
+    private var selectedMonthCal: Calendar = Calendar.getInstance(DashboardRepository.karachiTz)
 
     private val currentOrders = mutableListOf<Order>()
     private val currentExpenses = mutableListOf<Expense>()
@@ -63,19 +81,39 @@ class OwnerFragment : Fragment(R.layout.fragment_owner) {
     private val currentSalaries = mutableListOf<SalaryRecord>()
     private val currentAttendance = mutableListOf<AttendanceRecord>()
     private val currentInventory = mutableListOf<InventoryItem>()
+    private val currentMenu = mutableListOf<MenuItem>()
+    private val currentStaff = mutableListOf<User>()
+    private val currentNotifications = mutableListOf<NotificationItem>()
+
+    private val iconOptions = listOf(
+        "Chai / Tea" to "ic_food_chai",
+        "Coffee" to "ic_food_coffee",
+        "Halwa Puri / Breakfast" to "ic_food_halwa_puri",
+        "Club Sandwich" to "ic_food_club_sandwich",
+        "Burger" to "ic_food_burger",
+        "Samosa / Snacks" to "ic_food_samosa",
+        "Lava Cake / Dessert" to "ic_food_lava_cake",
+        "Cold Drink / Margarita" to "ic_food_cold_drink",
+        "Biryani / Special" to "ic_food_biryani"
+    )
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentOwnerBinding.bind(view)
 
-        // Backend verification to prevent unauthorized access
+        binding.headerDateTv.text = "Baithak Café • ${DashboardRepository.formatKarachiTime(System.currentTimeMillis(), "EEE, dd MMM yyyy")}"
+        updateSelectedMonthLabel()
+        setupSectionFilters()
+        setupTimeframeFilters()
+        bindClickListeners()
+
         AuthManager.verifyRole(
             allowedRoles = listOf("owner"),
             onAuthorized = { user ->
-                if (!isAdded) return@verifyRole
+                if (!isAdded || _binding == null) return@verifyRole
+                currentUser = user
                 setupOwnerUI(user)
-                listenToFinancialsData()
-                loadStaffList()
+                listenToAllData(user)
             },
             onUnauthorized = { errorMsg ->
                 if (!isAdded) return@verifyRole
@@ -83,52 +121,92 @@ class OwnerFragment : Fragment(R.layout.fragment_owner) {
                 findNavController().navigate(R.id.action_owner_to_login)
             }
         )
+    }
 
-        binding.recordExpenseBtn.setOnClickListener {
-            showRecordExpenseDialog()
+    private fun bindClickListeners() {
+        // Quick portal switcher
+        binding.openManagerBtn.setOnClickListener { findNavController().navigate(R.id.action_owner_to_manager) }
+        binding.openCashierBtn.setOnClickListener { findNavController().navigate(R.id.action_owner_to_cashier) }
+        binding.openKitchenBtn.setOnClickListener { findNavController().navigate(R.id.action_owner_to_kitchen) }
+        binding.openCustomerBtn.setOnClickListener { findNavController().navigate(R.id.action_owner_to_customer) }
+
+        // Notifications
+        binding.markAllReadBtn.setOnClickListener {
+            DashboardRepository.markAllNotificationsRead(currentNotifications)
+            Toast.makeText(requireContext(), "All notifications marked as read", Toast.LENGTH_SHORT).show()
         }
 
-        binding.addVendorBtn.setOnClickListener {
-            showAddVendorDialog()
-        }
+        // Menu
+        binding.addFoodItemBtn.setOnClickListener { showAddEditFoodItemDialog(null) }
 
-        binding.exportAutomatedReportBtn.setOnClickListener {
-            showAutomatedReportDialog()
-        }
+        // Expenses
+        binding.recordExpenseBtn.setOnClickListener { showAddEditExpenseDialog(null) }
 
+        // Vendors
+        binding.addVendorBtn.setOnClickListener { showAddEditVendorDialog(null) }
+
+        // Salaries & month switcher
+        binding.prevMonthBtn.setOnClickListener {
+            selectedMonthCal.add(Calendar.MONTH, -1)
+            updateSelectedMonthLabel()
+            attachSalariesListener()
+        }
+        binding.nextMonthBtn.setOnClickListener {
+            selectedMonthCal.add(Calendar.MONTH, 1)
+            updateSelectedMonthLabel()
+            attachSalariesListener()
+        }
+        binding.addSalaryBtn.setOnClickListener { showAddEditSalaryDialog(null) }
+
+        // Attendance
+        binding.markAttendanceBtn.setOnClickListener { showMarkAttendanceDialog() }
+
+        // CSV Exports
+        binding.exportAutomatedReportBtn.setOnClickListener { showAutomatedReportDialog() }
         binding.exportRevenueCsvBtn.setOnClickListener {
-            exportCsv { CsvExporter.exportRevenueReport(requireContext(), currentOrders, "AllTime") }
+            exportAndOfferShare {
+                CsvExporter.exportRevenueReport(requireContext(), filterOrdersByTimeframe(currentOrders), safeTimeframeSlug())
+            }
         }
-
         binding.exportBestSellersCsvBtn.setOnClickListener {
-            exportCsv { CsvExporter.exportBestSellersReport(requireContext(), currentOrders, "AllTime") }
+            exportAndOfferShare {
+                CsvExporter.exportBestSellersReport(requireContext(), filterOrdersByTimeframe(currentOrders), safeTimeframeSlug())
+            }
         }
-
         binding.exportExpensesCsvBtn.setOnClickListener {
-            exportCsv { CsvExporter.exportExpensesReport(requireContext(), currentExpenses) }
-            exportCsv { CsvExporter.exportVendorPaymentsReport(requireContext(), currentVendors) }
+            exportAndOfferShare {
+                CsvExporter.exportExpensesReport(requireContext(), filterExpensesByTimeframe(currentExpenses))
+            }
         }
-
+        binding.exportVendorsCsvBtn.setOnClickListener {
+            exportAndOfferShare {
+                CsvExporter.exportVendorPaymentsReport(requireContext(), currentVendors)
+            }
+        }
         binding.exportPnlCsvBtn.setOnClickListener {
-            val totalRev = currentOrders.filter { it.paymentStatus.equals("Verified", ignoreCase = true) }.sumOf { it.totalAmount }
-            val totalExp = currentExpenses.sumOf { it.amount }
-            exportCsv { CsvExporter.exportProfitAndLossReport(requireContext(), totalRev, totalExp, totalRev - totalExp) }
-        }
-
-        binding.addEmployeeButton.setOnClickListener {
-            showAddEmployeeDialog()
-        }
-
-        binding.seedDataButton.setOnClickListener {
-            DashboardRepository.seedDefaultDataIfEmpty {
-                if (isAdded) {
-                    Toast.makeText(requireContext(), "Default Cafe Menu, Inventory, Vendors & Salaries seeded!", Toast.LENGTH_SHORT).show()
-                }
+            val filteredOrd = filterOrdersByTimeframe(currentOrders).filter { it.paymentStatus.equals("Verified", ignoreCase = true) }
+            val filteredExp = filterExpensesByTimeframe(currentExpenses)
+            val totalRev = filteredOrd.sumOf { it.totalAmount }
+            val totalExp = filteredExp.sumOf { it.amount }
+            exportAndOfferShare {
+                CsvExporter.exportProfitAndLossReport(requireContext(), totalRev, totalExp, totalRev - totalExp, safeTimeframeSlug())
             }
         }
 
-        binding.addFoodItemBtn.setOnClickListener {
-            showAddEditFoodItemDialog()
+        // Staff & seed
+        binding.addEmployeeButton.setOnClickListener { showAddEmployeeDialog() }
+        binding.seedDataButton.setOnClickListener {
+            binding.seedDataButton.isEnabled = false
+            DashboardRepository.seedDefaultDataIfEmpty {
+                if (isAdded && _binding != null) {
+                    binding.seedDataButton.isEnabled = true
+                    Toast.makeText(
+                        requireContext(),
+                        "Sample Menu, Kitchen Staff, Inventory, Vendors & Salaries ready!",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
         }
 
         binding.logoutButton.setOnClickListener {
@@ -138,31 +216,144 @@ class OwnerFragment : Fragment(R.layout.fragment_owner) {
         }
     }
 
-    private fun exportCsv(exportAction: () -> File) {
-        try {
-            val file = exportAction()
-            Toast.makeText(requireContext(), "Exported CSV to: ${file.name}", Toast.LENGTH_LONG).show()
-        } catch (e: Exception) {
-            Toast.makeText(requireContext(), "CSV Export Failed: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
-        }
-    }
-
     private fun setupOwnerUI(user: User) {
         binding.welcomeTextView.text = getString(R.string.welcome_format, user.name.ifEmpty { "Owner" })
         binding.emailTextView.text = user.email
-        binding.roleTextView.text = getString(R.string.role_format, "Owner")
+        binding.roleTextView.text = "Owner"
     }
 
-    private fun listenToFinancialsData() {
+    private fun selectedMonthKey(): String {
+        return SimpleDateFormat("yyyy-MM", Locale.US).apply {
+            timeZone = DashboardRepository.karachiTz
+        }.format(selectedMonthCal.time)
+    }
+
+    private fun updateSelectedMonthLabel() {
+        val display = SimpleDateFormat("MMMM yyyy", Locale.getDefault()).apply {
+            timeZone = DashboardRepository.karachiTz
+        }.format(selectedMonthCal.time)
+        binding.selectedMonthTv.text = "$display (${selectedMonthKey()})"
+    }
+
+    private fun setupTimeframeFilters() {
+        binding.timeframeFilterContainer.removeAllViews()
+        val options = listOf("Today", "This Month", "This Year", "All Time")
+        for (option in options) {
+            val isSelected = option == selectedTimeframe
+            val btn = MaterialButton(
+                requireContext(),
+                null,
+                if (isSelected) com.google.android.material.R.attr.materialButtonStyle
+                else com.google.android.material.R.attr.materialButtonOutlinedStyle
+            ).apply {
+                text = option
+                textSize = 11f
+                isAllCaps = false
+                insetTop = 0
+                insetBottom = 0
+                val params = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    dp(34)
+                ).apply {
+                    marginEnd = dp(8)
+                }
+                layoutParams = params
+                if (isSelected) {
+                    setBackgroundColor(requireContext().getColor(R.color.cafe_primary))
+                    setTextColor(requireContext().getColor(R.color.cafe_on_primary))
+                } else {
+                    setTextColor(requireContext().getColor(R.color.main_text))
+                }
+                setOnClickListener {
+                    selectedTimeframe = option
+                    setupTimeframeFilters()
+                    recalculateFinancials()
+                }
+            }
+            binding.timeframeFilterContainer.addView(btn)
+        }
+    }
+
+    private fun setupSectionFilters() {
+        binding.sectionFilterContainer.removeAllViews()
+        val sections = listOf("All", "Overview", "Finance", "Operations", "Team")
+        for (section in sections) {
+            val isSelected = section == selectedSection
+            val btn = MaterialButton(
+                requireContext(),
+                null,
+                if (isSelected) com.google.android.material.R.attr.materialButtonStyle
+                else com.google.android.material.R.attr.materialButtonOutlinedStyle
+            ).apply {
+                text = section
+                textSize = 12f
+                isAllCaps = false
+                insetTop = 0
+                insetBottom = 0
+                cornerRadius = dp(100)
+                minWidth = 0
+                setPadding(dp(14), 0, dp(14), 0)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    dp(34)
+                ).apply {
+                    marginEnd = dp(8)
+                }
+                if (isSelected) {
+                    setBackgroundColor(requireContext().getColor(R.color.cafe_primary))
+                    setTextColor(requireContext().getColor(R.color.cafe_on_primary))
+                } else {
+                    setBackgroundColor(requireContext().getColor(R.color.card_background))
+                    strokeColor = android.content.res.ColorStateList.valueOf(requireContext().getColor(R.color.border_subtle))
+                    setTextColor(requireContext().getColor(R.color.main_text))
+                }
+                setOnClickListener {
+                    selectedSection = section
+                    setupSectionFilters()
+                    applySectionVisibility()
+                }
+            }
+            binding.sectionFilterContainer.addView(btn)
+        }
+    }
+
+    private fun applySectionVisibility() {
+        val showAll = selectedSection == "All"
+        val showOverview = showAll || selectedSection == "Overview"
+        val showFinance = showAll || selectedSection == "Finance"
+        val showOps = showAll || selectedSection == "Operations"
+        val showTeam = showAll || selectedSection == "Team"
+
+        binding.userCard.visibility = if (showOverview) View.VISIBLE else View.GONE
+        binding.liveOpsCard.visibility = if (showOverview) View.VISIBLE else View.GONE
+        binding.notificationsCard.visibility = if (showOverview) View.VISIBLE else View.GONE
+
+        binding.financialCard.visibility = if (showFinance) View.VISIBLE else View.GONE
+        binding.chartsCard.visibility = if (showFinance) View.VISIBLE else View.GONE
+        binding.topSellersCard.visibility = if (showFinance) View.VISIBLE else View.GONE
+        binding.csvReportsCard.visibility = if (showFinance) View.VISIBLE else View.GONE
+
+        binding.menuManagementCard.visibility = if (showOps) View.VISIBLE else View.GONE
+        binding.expenseCard.visibility = if (showOps) View.VISIBLE else View.GONE
+        binding.vendorCard.visibility = if (showOps) View.VISIBLE else View.GONE
+
+        binding.salaryCard.visibility = if (showTeam) View.VISIBLE else View.GONE
+        binding.attendanceCard.visibility = if (showTeam) View.VISIBLE else View.GONE
+        binding.activityMonitorCard.visibility = if (showTeam) View.VISIBLE else View.GONE
+        binding.employeeCard.visibility = if (showTeam) View.VISIBLE else View.GONE
+    }
+
+    private fun listenToAllData(user: User) {
         ordersListener = DashboardRepository.observeOrders { orders ->
-            if (!isAdded) return@observeOrders
+            if (!isAdded || _binding == null) return@observeOrders
             currentOrders.clear()
             currentOrders.addAll(orders)
+            updateLiveOpsSnapshot()
             recalculateFinancials()
         }
 
         expensesListener = DashboardRepository.observeExpenses { expenses ->
-            if (!isAdded) return@observeExpenses
+            if (!isAdded || _binding == null) return@observeExpenses
             currentExpenses.clear()
             currentExpenses.addAll(expenses)
             updateExpensesUI(expenses)
@@ -170,108 +361,331 @@ class OwnerFragment : Fragment(R.layout.fragment_owner) {
         }
 
         vendorsListener = DashboardRepository.observeVendors { vendors ->
-            if (!isAdded) return@observeVendors
+            if (!isAdded || _binding == null) return@observeVendors
             currentVendors.clear()
             currentVendors.addAll(vendors)
             updateVendorsUI(vendors)
+            recalculateFinancials()
         }
 
-        val currentMonthYear = SimpleDateFormat("yyyy-MM", Locale.getDefault()).apply { timeZone = TimeZone.getTimeZone("Asia/Karachi") }.format(Date())
-        salariesListener = DashboardRepository.observeSalaries(currentMonthYear) { salaries ->
-            if (!isAdded) return@observeSalaries
-            currentSalaries.clear()
-            currentSalaries.addAll(salaries)
-            updateSalariesUI(salaries)
-        }
+        attachSalariesListener()
 
         attendanceListener = DashboardRepository.observeAllAttendance { attendance ->
-            if (!isAdded) return@observeAllAttendance
+            if (!isAdded || _binding == null) return@observeAllAttendance
             currentAttendance.clear()
             currentAttendance.addAll(attendance)
+            updateLiveOpsSnapshot()
             updateAttendanceUI(attendance)
         }
 
         activityLogsListener = DashboardRepository.observeActivityLogs { logs ->
-            if (!isAdded) return@observeActivityLogs
+            if (!isAdded || _binding == null) return@observeActivityLogs
             updateActivityMonitorUI(logs)
         }
 
         inventoryListener = DashboardRepository.observeInventory { inv ->
-            if (!isAdded) return@observeInventory
+            if (!isAdded || _binding == null) return@observeInventory
             currentInventory.clear()
             currentInventory.addAll(inv)
+            updateLiveOpsSnapshot()
+        }
+
+        menuListener = DashboardRepository.observeMenuItems("All", "") { items ->
+            if (!isAdded || _binding == null) return@observeMenuItems
+            currentMenu.clear()
+            currentMenu.addAll(items)
+            updateMenuManagementUI(items)
+        }
+
+        staffListener = AuthManager.observeStaffList { staff ->
+            if (!isAdded || _binding == null) return@observeStaffList
+            currentStaff.clear()
+            currentStaff.addAll(staff)
+            updateStaffUI(staff)
+        }
+
+        notificationsListener = DashboardRepository.observeNotifications("owner", user.uid) { notifs ->
+            if (!isAdded || _binding == null) return@observeNotifications
+            currentNotifications.clear()
+            currentNotifications.addAll(notifs)
+            updateNotificationsUI(notifs)
+        }
+    }
+
+    private fun attachSalariesListener() {
+        salariesListener?.remove()
+        salariesListener = DashboardRepository.observeSalaries(selectedMonthKey()) { salaries ->
+            if (!isAdded || _binding == null) return@observeSalaries
+            currentSalaries.clear()
+            currentSalaries.addAll(salaries)
+            updateSalariesUI(salaries)
+            recalculateFinancials()
+        }
+    }
+
+    private fun safeTimeframeSlug(): String = selectedTimeframe.replace(" ", "")
+
+    private fun filterOrdersByTimeframe(orders: List<Order>): List<Order> {
+        val today = DashboardRepository.todayDateKey()
+        val month = DashboardRepository.currentMonthKey()
+        val year = DashboardRepository.currentYearKey()
+        return when (selectedTimeframe) {
+            "Today" -> orders.filter { DashboardRepository.dateKeyFor(it.createdAt) == today }
+            "This Month" -> orders.filter { DashboardRepository.monthKeyFor(it.createdAt) == month }
+            "This Year" -> orders.filter { DashboardRepository.yearKeyFor(it.createdAt) == year }
+            else -> orders
+        }
+    }
+
+    private fun filterExpensesByTimeframe(expenses: List<Expense>): List<Expense> {
+        val today = DashboardRepository.todayDateKey()
+        val month = DashboardRepository.currentMonthKey()
+        val year = DashboardRepository.currentYearKey()
+        return when (selectedTimeframe) {
+            "Today" -> expenses.filter { DashboardRepository.dateKeyFor(it.dateRecorded) == today }
+            "This Month" -> expenses.filter { DashboardRepository.monthKeyFor(it.dateRecorded) == month }
+            "This Year" -> expenses.filter { DashboardRepository.yearKeyFor(it.dateRecorded) == year }
+            else -> expenses
+        }
+    }
+
+    private fun updateLiveOpsSnapshot() {
+        val activeOrders = currentOrders.count {
+            !it.orderStatus.equals("Completed", ignoreCase = true) &&
+                !it.orderStatus.equals("Cancelled", ignoreCase = true)
+        }
+        val pendingPayments = currentOrders.count {
+            !it.paymentStatus.equals("Verified", ignoreCase = true) &&
+                !it.paymentStatus.equals("Rejected", ignoreCase = true) &&
+                !it.orderStatus.equals("Cancelled", ignoreCase = true)
+        }
+        val lowStockItems = currentInventory.filter { it.stockQuantity <= it.reorderLevel }
+        val today = DashboardRepository.todayDateKey()
+        val presentToday = currentAttendance.count {
+            it.date == today && (it.status.equals("Present", ignoreCase = true) || it.status.equals("Late", ignoreCase = true))
+        }
+
+        binding.kpiActiveOrdersTv.text = activeOrders.toString()
+        binding.kpiPendingPaymentsTv.text = pendingPayments.toString()
+        binding.kpiLowStockTv.text = lowStockItems.size.toString()
+        binding.kpiLowStockTv.setTextColor(
+            requireContext().getColor(if (lowStockItems.isEmpty()) R.color.cafe_success else R.color.cafe_error)
+        )
+        binding.kpiStaffPresentTv.text = presentToday.toString()
+
+        if (currentInventory.isEmpty()) {
+            binding.ownerInventoryAlertTv.text = "Inventory: No items yet. Tap 'Seed Sample Cafe Menu & Inventory Data' below."
+            binding.ownerInventoryAlertTv.setTextColor(requireContext().getColor(R.color.muted_text))
+        } else if (lowStockItems.isNotEmpty()) {
+            val preview = lowStockItems.take(4).joinToString(", ") {
+                "${it.itemName} (${DashboardRepository.roundQty(it.stockQuantity)} ${it.unit})"
+            }
+            binding.ownerInventoryAlertTv.text = "Low Stock (${lowStockItems.size}): $preview"
+            binding.ownerInventoryAlertTv.setTextColor(requireContext().getColor(R.color.cafe_error))
+        } else {
+            binding.ownerInventoryAlertTv.text = "All ${currentInventory.size} inventory items are at healthy stock levels."
+            binding.ownerInventoryAlertTv.setTextColor(requireContext().getColor(R.color.cafe_success))
+        }
+    }
+
+    private fun updateNotificationsUI(notifs: List<NotificationItem>) {
+        binding.notificationsContainer.removeAllViews()
+        val unreadCount = notifs.count { !it.isRead }
+        binding.notificationsHeaderTv.text = if (unreadCount > 0) "Alerts & Notifications ($unreadCount new)" else "Alerts & Notifications"
+
+        if (notifs.isEmpty()) {
+            binding.notificationsContainer.addView(emptyTextView("No alerts or notifications yet."))
+            return
+        }
+
+        for (notif in notifs.take(6)) {
+            val row = LinearLayout(requireContext()).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(8), dp(6), dp(8), dp(6))
+                setBackgroundColor(
+                    if (!notif.isRead) requireContext().getColor(R.color.cafe_gold_soft)
+                    else Color.TRANSPARENT
+                )
+                setOnClickListener {
+                    if (!notif.isRead) DashboardRepository.markNotificationRead(notif.id)
+                }
+            }
+            val title = TextView(requireContext()).apply {
+                text = "[${notif.type}] ${notif.title}"
+                setTextColor(requireContext().getColor(R.color.main_text))
+                textSize = 12.5f
+                paint.isFakeBoldText = !notif.isRead
+            }
+            val msg = TextView(requireContext()).apply {
+                text = "${notif.message} • ${DashboardRepository.formatKarachiTime(notif.timestamp)}"
+                setTextColor(requireContext().getColor(R.color.muted_text))
+                textSize = 11.5f
+            }
+            row.addView(title)
+            row.addView(msg)
+            binding.notificationsContainer.addView(row)
+            binding.notificationsContainer.addView(thinDivider())
         }
     }
 
     private fun recalculateFinancials() {
-        val locale = Locale.getDefault()
-        val verifiedOrders = currentOrders.filter { it.paymentStatus.equals("Verified", ignoreCase = true) }
+        val today = DashboardRepository.todayDateKey()
+        val month = DashboardRepository.currentMonthKey()
+        val year = DashboardRepository.currentYearKey()
+
+        val allVerified = currentOrders.filter { it.paymentStatus.equals("Verified", ignoreCase = true) }
+        val dailyRev = allVerified.filter { DashboardRepository.dateKeyFor(it.createdAt) == today }.sumOf { it.totalAmount }
+        val monthlyRev = allVerified.filter { DashboardRepository.monthKeyFor(it.createdAt) == month }.sumOf { it.totalAmount }
+        val yearlyRev = allVerified.filter { DashboardRepository.yearKeyFor(it.createdAt) == year }.sumOf { it.totalAmount }
+
+        binding.dailyRevenueTv.text = formatPkr(dailyRev)
+        binding.monthlyRevenueTv.text = formatPkr(monthlyRev)
+        binding.yearlyRevenueTv.text = formatPkr(yearlyRev)
+
+        // Filtered timeframe metrics
+        val filteredOrders = filterOrdersByTimeframe(currentOrders)
+        val filteredVerified = filteredOrders.filter { it.paymentStatus.equals("Verified", ignoreCase = true) }
+        val filteredExpenses = filterExpensesByTimeframe(currentExpenses)
 
         var cashRev = 0.0
         var easypaisaRev = 0.0
-
-        for (ord in verifiedOrders) {
-            if (ord.paymentMethod.equals("Cash", ignoreCase = true)) {
-                cashRev += ord.totalAmount
-            } else if (ord.paymentMethod.equals("Easypaisa", ignoreCase = true)) {
-                easypaisaRev += ord.totalAmount
-            }
+        for (ord in filteredVerified) {
+            if (ord.paymentMethod.equals("Cash", ignoreCase = true)) cashRev += ord.totalAmount
+            else if (ord.paymentMethod.equals("Easypaisa", ignoreCase = true)) easypaisaRev += ord.totalAmount
         }
 
         val totalRev = cashRev + easypaisaRev
-        val totalExp = currentExpenses.sumOf { it.amount }
+        val totalExp = filteredExpenses.sumOf { it.amount }
         val netProfit = totalRev - totalExp
+        val margin = if (totalRev > 0) (netProfit / totalRev) * 100.0 else 0.0
+        val avgOrder = if (filteredVerified.isNotEmpty()) totalRev / filteredVerified.size else 0.0
 
-        binding.dailyRevenueTv.text = "PKR ${String.format(locale, "%.2f", totalRev)}"
-        binding.monthlyRevenueTv.text = "PKR ${String.format(locale, "%.2f", totalRev)}"
-        binding.yearlyRevenueTv.text = "PKR ${String.format(locale, "%.2f", totalRev)}"
-        binding.totalExpensesTv.text = "PKR ${String.format(locale, "%.2f", totalExp)}"
+        val pendingReceivables = currentOrders.filter {
+            !it.paymentStatus.equals("Verified", ignoreCase = true) &&
+                !it.paymentStatus.equals("Rejected", ignoreCase = true) &&
+                !it.orderStatus.equals("Cancelled", ignoreCase = true)
+        }.sumOf { it.totalAmount }
+        val vendorDue = currentVendors.sumOf { it.remainingBalance }
+        val salaryDue = currentSalaries.sumOf { it.remainingBalance }
+
+        binding.periodRevenueLabelTv.text = "$selectedTimeframe Revenue:"
+        binding.filteredRevenueTv.text = formatPkr(totalRev)
+        binding.totalExpensesTv.text = formatPkr(totalExp)
 
         val profitSign = if (netProfit >= 0) "+" else ""
-        binding.netProfitTv.text = "PKR $profitSign${String.format(locale, "%.2f", netProfit)}"
-        binding.netProfitTv.setTextColor(if (netProfit >= 0) requireContext().getColor(R.color.cafe_primary) else requireContext().getColor(R.color.cafe_error))
+        binding.netProfitTv.text = "PKR $profitSign${String.format(Locale.US, "%,.2f", netProfit)}"
+        binding.netProfitTv.setTextColor(
+            requireContext().getColor(if (netProfit >= 0) R.color.cafe_success else R.color.cafe_error)
+        )
 
-        setupCharts(cashRev, easypaisaRev)
-        updateTopSellersUI(verifiedOrders)
+        binding.financialMetaTv.text = "Verified Orders: ${filteredVerified.size} • Avg Order: ${formatPkr(avgOrder)} • Margin: ${String.format(Locale.US, "%.1f", margin)}%"
+        binding.payablesMetaTv.text = "Pending Receivables: ${formatPkr(pendingReceivables)} • Vendor Due: ${formatPkr(vendorDue)} • Unpaid Salaries: ${formatPkr(salaryDue)}"
+
+        setupCharts(cashRev, easypaisaRev, totalExp, netProfit)
+        updateTopSellersUI(filteredVerified)
     }
 
-    private fun setupCharts(cashRev: Double, easypaisaRev: Double) {
-        val pieEntries = listOf(
-            PieEntry(cashRev.toFloat(), "Cash"),
-            PieEntry(easypaisaRev.toFloat(), "Easypaisa")
-        )
+    private fun setupCharts(cashRev: Double, easypaisaRev: Double, totalExp: Double, netProfit: Double) {
+        binding.chartsTitleTv.text = "Revenue & Payment Charts ($selectedTimeframe)"
+        val totalRev = cashRev + easypaisaRev
+        val hasAnyData = totalRev > 0.0 || totalExp > 0.0
 
-        val pieDataSet = PieDataSet(pieEntries, "Payment Methods").apply {
-            colors = listOf("#4CAF50".toColorInt(), "#2196F3".toColorInt())
-            valueTextColor = Color.WHITE
-            valueTextSize = 12f
+        if (!hasAnyData) {
+            binding.chartsEmptyTv.visibility = View.VISIBLE
+            binding.revenueBarChart.clear()
+            binding.revenueBarChart.setNoDataText("No revenue/expense data for $selectedTimeframe")
+            binding.paymentPieChart.clear()
+            binding.paymentPieChart.setNoDataText("No verified payments yet")
+            return
         }
 
-        binding.paymentPieChart.apply {
-            data = PieData(pieDataSet)
-            description.isEnabled = false
-            centerText = "Payment Channels"
-            animateY(1000)
-            invalidate()
-        }
+        binding.chartsEmptyTv.visibility = View.GONE
 
+        // Bar chart with clean X-axis labels
+        val labels = listOf("Cash", "Easypaisa", "Expenses", "Net P/L")
         val barEntries = listOf(
-            BarEntry(1f, cashRev.toFloat()),
-            BarEntry(2f, easypaisaRev.toFloat()),
-            BarEntry(3f, (cashRev + easypaisaRev).toFloat())
+            BarEntry(0f, cashRev.toFloat()),
+            BarEntry(1f, easypaisaRev.toFloat()),
+            BarEntry(2f, totalExp.toFloat()),
+            BarEntry(3f, netProfit.toFloat())
+        )
+        val barColors = listOf(
+            "#2E221B".toColorInt(),
+            "#276749".toColorInt(),
+            "#A8382B".toColorInt(),
+            if (netProfit >= 0) "#B5843B".toColorInt() else "#A8382B".toColorInt()
         )
 
-        val barDataSet = BarDataSet(barEntries, "Revenue (Cash | Easypaisa | Total)").apply {
-            color = "#121212".toColorInt()
-            valueTextColor = Color.BLACK
+        val barDataSet = BarDataSet(barEntries, "Amount (PKR)").apply {
+            colors = barColors
+            valueTextColor = "#231A14".toColorInt()
             valueTextSize = 10f
         }
 
         binding.revenueBarChart.apply {
-            data = BarData(barDataSet)
+            data = BarData(barDataSet).apply { barWidth = 0.55f }
             description.isEnabled = false
-            animateY(1000)
+            legend.isEnabled = false
+            setFitBars(true)
+            axisRight.isEnabled = false
+            axisLeft.textColor = "#857669".toColorInt()
+            axisLeft.gridColor = "#E8DFD3".toColorInt()
+            xAxis.apply {
+                valueFormatter = IndexAxisValueFormatter(labels)
+                position = XAxis.XAxisPosition.BOTTOM
+                granularity = 1f
+                setDrawGridLines(false)
+                textColor = "#231A14".toColorInt()
+                textSize = 11f
+            }
+            if (!chartsAnimatedOnce) {
+                animateY(500)
+            }
             invalidate()
+        }
+
+        // Pie chart (only positive revenue slices)
+        val pieEntries = mutableListOf<PieEntry>()
+        val pieColors = mutableListOf<Int>()
+        if (cashRev > 0.0) {
+            pieEntries.add(PieEntry(cashRev.toFloat(), "Cash"))
+            pieColors.add("#2E221B".toColorInt())
+        }
+        if (easypaisaRev > 0.0) {
+            pieEntries.add(PieEntry(easypaisaRev.toFloat(), "Easypaisa"))
+            pieColors.add("#276749".toColorInt())
+        }
+
+        if (pieEntries.isEmpty()) {
+            binding.paymentPieChart.clear()
+            binding.paymentPieChart.setNoDataText("No verified payment split for $selectedTimeframe")
+        } else {
+            val pieDataSet = PieDataSet(pieEntries, "").apply {
+                colors = pieColors
+                valueTextColor = Color.WHITE
+                valueTextSize = 12f
+                sliceSpace = 2f
+            }
+            val pieData = PieData(pieDataSet).apply {
+                setValueFormatter(PercentFormatter(binding.paymentPieChart))
+            }
+            binding.paymentPieChart.apply {
+                data = pieData
+                setUsePercentValues(true)
+                description.isEnabled = false
+                isDrawHoleEnabled = true
+                holeRadius = 54f
+                setHoleColor("#FFFFFF".toColorInt())
+                centerText = "Total\nPKR ${String.format(Locale.US, "%,.0f", totalRev)}"
+                setCenterTextColor("#231A14".toColorInt())
+                setCenterTextSize(12f)
+                setEntryLabelColor(Color.WHITE)
+                if (!chartsAnimatedOnce) {
+                    animateY(500)
+                    chartsAnimatedOnce = true
+                }
+                invalidate()
+            }
         }
     }
 
@@ -280,184 +694,299 @@ class OwnerFragment : Fragment(R.layout.fragment_owner) {
 
         val itemSalesMap = mutableMapOf<String, Pair<Int, Double>>()
         var grandTotal = 0.0
-
         for (ord in verifiedOrders) {
             for (item in ord.items) {
-                val current = itemSalesMap[item.itemName] ?: Pair(0, 0.0)
-                val addQty = item.quantity
+                val cur = itemSalesMap[item.itemName] ?: Pair(0, 0.0)
                 val addRev = item.price * item.quantity
-                itemSalesMap[item.itemName] = Pair(current.first + addQty, current.second + addRev)
+                itemSalesMap[item.itemName] = Pair(cur.first + item.quantity, cur.second + addRev)
                 grandTotal += addRev
             }
         }
 
         if (itemSalesMap.isEmpty()) {
-            val emptyTv = TextView(requireContext()).apply {
-                text = "No verified sales data yet."
-                setTextColor(requireContext().getColor(R.color.muted_text))
+            binding.topSellersContainer.addView(emptyTextView("No verified sales data for $selectedTimeframe yet."))
+            return
+        }
+
+        val sortedList = itemSalesMap.toList().sortedByDescending { it.second.second }
+        sortedList.forEachIndexed { idx, (name, pair) ->
+            val pct = if (grandTotal > 0) (pair.second / grandTotal) * 100.0 else 0.0
+            val block = LinearLayout(requireContext()).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, dp(6), 0, dp(6))
             }
-            binding.topSellersContainer.addView(emptyTv)
-        } else {
-            val sortedList = itemSalesMap.toList().sortedByDescending { it.second.second }
-            val locale = Locale.getDefault()
-
-            for ((name, pair) in sortedList) {
-                val units = pair.first
-                val rev = pair.second
-                val pct = if (grandTotal > 0) (rev / grandTotal) * 100 else 0.0
-
-                val itemTv = TextView(requireContext()).apply {
-                    text = "• $name\n  Units Sold: $units | Revenue: PKR ${String.format(locale, "%.2f", rev)} (${String.format(locale, "%.1f", pct)}% of sales)"
-                    setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall)
-                    setTextColor(requireContext().getColor(R.color.main_text))
-                    setPadding(0, 4, 0, 4)
+            val labelTv = TextView(requireContext()).apply {
+                text = "#${idx + 1} $name — ${pair.first} sold • ${formatPkr(pair.second)} (${String.format(Locale.US, "%.1f", pct)}%)"
+                setTextColor(requireContext().getColor(R.color.main_text))
+                textSize = 12.5f
+            }
+            val bar = ProgressBar(requireContext(), null, android.R.attr.progressBarStyleHorizontal).apply {
+                max = 100
+                progress = pct.toInt().coerceIn(0, 100)
+                progressTintList = android.content.res.ColorStateList.valueOf(requireContext().getColor(R.color.cafe_gold))
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(6)).apply {
+                    topMargin = dp(4)
                 }
-                binding.topSellersContainer.addView(itemTv)
             }
+            block.addView(labelTv)
+            block.addView(bar)
+            binding.topSellersContainer.addView(block)
+        }
+    }
+
+    private fun updateMenuManagementUI(items: List<MenuItem>) {
+        binding.menuListContainer.removeAllViews()
+        val availCount = items.count { it.isAvailable }
+        binding.menuHeaderTv.text = "Café Menu Management ($availCount/${items.size} live)"
+
+        if (items.isEmpty()) {
+            binding.menuListContainer.addView(emptyTextView("No menu items yet. Add a dish or tap 'Seed Sample Data'."))
+            return
+        }
+
+        for (item in items) {
+            val row = LinearLayout(requireContext()).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, dp(8), 0, dp(8))
+            }
+            val top = LinearLayout(requireContext()).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val thumb = ImageView(requireContext()).apply {
+                setImageResource(getDrawableId(item.imageResName))
+                layoutParams = LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(10) }
+            }
+            val info = LinearLayout(requireContext()).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            info.addView(TextView(requireContext()).apply {
+                text = "${item.name} • ${formatPkr(item.price)}"
+                setTextColor(requireContext().getColor(R.color.main_text))
+                textSize = 13.5f
+                paint.isFakeBoldText = true
+            })
+            info.addView(TextView(requireContext()).apply {
+                text = "${item.category} • ${if (item.isAvailable) "Available" else "HIDDEN / OUT OF STOCK"}"
+                setTextColor(requireContext().getColor(if (item.isAvailable) R.color.cafe_success else R.color.cafe_error))
+                textSize = 11.5f
+            })
+            top.addView(thumb)
+            top.addView(info)
+
+            val btns = LinearLayout(requireContext()).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, dp(6), 0, 0)
+            }
+            btns.addView(smallOutlinedBtn(if (item.isAvailable) "Mark Out" else "Mark Live") {
+                DashboardRepository.toggleMenuItemAvailability(item.id, !item.isAvailable, item.name, onSuccess = {
+                    if (isAdded) Toast.makeText(requireContext(), "Updated availability for ${item.name}", Toast.LENGTH_SHORT).show()
+                }, onFailure = { e ->
+                    if (isAdded) Toast.makeText(requireContext(), "Error: $e", Toast.LENGTH_SHORT).show()
+                })
+            })
+            btns.addView(smallOutlinedBtn("Edit", marginStartDp = 6) { showAddEditFoodItemDialog(item) })
+            btns.addView(smallOutlinedBtn("Delete", marginStartDp = 6, colorRes = R.color.cafe_error) {
+                confirmDelete("Delete Menu Item", "Remove '${item.name}' from the live café menu?") {
+                    DashboardRepository.deleteMenuItem(item.id, onSuccess = {
+                        if (isAdded) Toast.makeText(requireContext(), "Deleted ${item.name}", Toast.LENGTH_SHORT).show()
+                    }, onFailure = { e ->
+                        if (isAdded) Toast.makeText(requireContext(), "Error: $e", Toast.LENGTH_SHORT).show()
+                    })
+                }
+            })
+
+            row.addView(top)
+            row.addView(btns)
+            binding.menuListContainer.addView(row)
+            binding.menuListContainer.addView(thinDivider())
         }
     }
 
     private fun updateExpensesUI(expenses: List<Expense>) {
         binding.expensesContainer.removeAllViews()
-        val locale = Locale.getDefault()
+        val total = expenses.sumOf { it.amount }
+        binding.expenseHeaderTv.text = "Operational Expenses (${expenses.size} • ${formatPkr(total)})"
 
         if (expenses.isEmpty()) {
-            val emptyTv = TextView(requireContext()).apply {
-                text = "No recorded operational expenses."
+            binding.expensesContainer.addView(emptyTextView("No recorded operational expenses yet."))
+            return
+        }
+
+        for (exp in expenses.take(20)) {
+            val row = LinearLayout(requireContext()).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, dp(8), 0, dp(8))
+            }
+            row.addView(TextView(requireContext()).apply {
+                text = "[${exp.category}] ${exp.description}"
+                setTextColor(requireContext().getColor(R.color.main_text))
+                textSize = 13f
+                paint.isFakeBoldText = true
+            })
+            row.addView(TextView(requireContext()).apply {
+                text = "${formatPkr(exp.amount)} • Vendor: ${exp.vendorName.ifEmpty { "N/A" }} • ${DashboardRepository.formatKarachiTime(exp.dateRecorded, "dd MMM yyyy")} (by ${exp.recordedBy})"
                 setTextColor(requireContext().getColor(R.color.muted_text))
+                textSize = 11.5f
+            })
+            val btns = LinearLayout(requireContext()).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, dp(6), 0, 0)
             }
-            binding.expensesContainer.addView(emptyTv)
-        } else {
-            for (exp in expenses) {
-                val expTv = TextView(requireContext()).apply {
-                    text = "• [${exp.category}] ${exp.description}\n  Amount: PKR ${String.format(locale, "%.2f", exp.amount)} (Vendor: ${exp.vendorName.ifEmpty { "N/A" }})"
-                    setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall)
-                    setTextColor(requireContext().getColor(R.color.main_text))
-                    setPadding(0, 4, 0, 4)
+            btns.addView(smallOutlinedBtn("Edit") { showAddEditExpenseDialog(exp) })
+            btns.addView(smallOutlinedBtn("Delete", marginStartDp = 6, colorRes = R.color.cafe_error) {
+                confirmDelete("Delete Expense", "Delete '${exp.description}' (${formatPkr(exp.amount)})?") {
+                    DashboardRepository.deleteExpense(exp.id, exp.description, actorName(), onSuccess = {
+                        if (isAdded) Toast.makeText(requireContext(), "Expense deleted", Toast.LENGTH_SHORT).show()
+                    }, onFailure = { e ->
+                        if (isAdded) Toast.makeText(requireContext(), "Error: $e", Toast.LENGTH_SHORT).show()
+                    })
                 }
-                binding.expensesContainer.addView(expTv)
-            }
+            })
+            row.addView(btns)
+            binding.expensesContainer.addView(row)
+            binding.expensesContainer.addView(thinDivider())
         }
     }
 
     private fun updateVendorsUI(vendors: List<Vendor>) {
         binding.vendorsContainer.removeAllViews()
-        val locale = Locale.getDefault()
+        val totalDue = vendors.sumOf { it.remainingBalance }
+        binding.vendorHeaderTv.text = "Vendors & Payables (Due: ${formatPkr(totalDue)})"
 
         if (vendors.isEmpty()) {
-            val emptyTv = TextView(requireContext()).apply {
-                text = "No vendor profiles registered."
-                setTextColor(requireContext().getColor(R.color.muted_text))
+            binding.vendorsContainer.addView(emptyTextView("No vendor profiles registered yet."))
+            return
+        }
+
+        for (v in vendors) {
+            val row = LinearLayout(requireContext()).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, dp(8), 0, dp(8))
             }
-            binding.vendorsContainer.addView(emptyTv)
-        } else {
-            for (v in vendors) {
-                val vendorLayout = LinearLayout(requireContext()).apply {
-                    orientation = LinearLayout.VERTICAL
-                    val p = (8 * resources.displayMetrics.density).toInt()
-                    setPadding(0, p, 0, p)
-                }
+            row.addView(TextView(requireContext()).apply {
+                text = "${v.vendorName} (${v.contactInfo.ifEmpty { "No phone" }})"
+                setTextColor(requireContext().getColor(R.color.main_text))
+                textSize = 13.5f
+                paint.isFakeBoldText = true
+            })
+            row.addView(TextView(requireContext()).apply {
+                text = "Payable: ${formatPkr(v.totalPayable)} | Paid: ${formatPkr(v.amountPaid)}\nRemaining: ${formatPkr(v.remainingBalance)}"
+                setTextColor(requireContext().getColor(if (v.remainingBalance > 0) R.color.cafe_error else R.color.cafe_success))
+                textSize = 12f
+            })
 
-                val titleTv = TextView(requireContext()).apply {
-                    text = "${v.vendorName} (${v.contactInfo})"
-                    setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium)
-                    setTextColor(requireContext().getColor(R.color.main_text))
-                }
-
-                val detailsTv = TextView(requireContext()).apply {
-                    text = "Total Payable: PKR ${String.format(locale, "%.2f", v.totalPayable)} | Paid: PKR ${String.format(locale, "%.2f", v.amountPaid)}\nRemaining Balance: PKR ${String.format(locale, "%.2f", v.remainingBalance)}"
-                    setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall)
-                    setTextColor(if (v.remainingBalance > 0) requireContext().getColor(R.color.cafe_error) else requireContext().getColor(R.color.cafe_primary))
-                }
-
-                val payBtn = MaterialButton(requireContext(), null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-                    text = "Record Vendor Payment"
-                    textSize = 11f
-                    setOnClickListener {
-                        showRecordVendorPaymentDialog(v)
-                    }
-                }
-
-                vendorLayout.addView(titleTv)
-                vendorLayout.addView(detailsTv)
-                vendorLayout.addView(payBtn)
-
-                val divider = View(requireContext()).apply {
-                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1).apply {
-                        setMargins(0, (6 * resources.displayMetrics.density).toInt(), 0, 0)
-                    }
-                    setBackgroundColor(requireContext().getColor(R.color.input_background))
-                }
-
-                binding.vendorsContainer.addView(vendorLayout)
-                binding.vendorsContainer.addView(divider)
+            val btns1 = LinearLayout(requireContext()).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, dp(6), 0, 0)
             }
+            btns1.addView(smallOutlinedBtn("Pay") { showRecordVendorPaymentDialog(v) })
+            btns1.addView(smallOutlinedBtn("+ Invoice", marginStartDp = 6) { showAddVendorInvoiceDialog(v) })
+            btns1.addView(smallOutlinedBtn("History", marginStartDp = 6) { showHistoryDialog("${v.vendorName} History", v.paymentHistory) })
+
+            val btns2 = LinearLayout(requireContext()).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, dp(4), 0, 0)
+            }
+            btns2.addView(smallOutlinedBtn("Edit") { showAddEditVendorDialog(v) })
+            btns2.addView(smallOutlinedBtn("Delete", marginStartDp = 6, colorRes = R.color.cafe_error) {
+                confirmDelete("Delete Vendor", "Delete vendor profile '${v.vendorName}'?") {
+                    DashboardRepository.deleteVendor(v.id, v.vendorName, actorName(), onSuccess = {
+                        if (isAdded) Toast.makeText(requireContext(), "Vendor deleted", Toast.LENGTH_SHORT).show()
+                    }, onFailure = { e ->
+                        if (isAdded) Toast.makeText(requireContext(), "Error: $e", Toast.LENGTH_SHORT).show()
+                    })
+                }
+            })
+
+            row.addView(btns1)
+            row.addView(btns2)
+            binding.vendorsContainer.addView(row)
+            binding.vendorsContainer.addView(thinDivider())
         }
     }
 
     private fun updateSalariesUI(salaries: List<SalaryRecord>) {
         binding.salariesContainer.removeAllViews()
-        val locale = Locale.getDefault()
+        val total = salaries.sumOf { it.monthlySalary }
+        val paid = salaries.sumOf { it.amountPaid }
+        val remaining = salaries.sumOf { it.remainingBalance }
+        binding.payrollSummaryTv.text = "Total: ${formatPkr(total)} • Paid: ${formatPkr(paid)} • Remaining: ${formatPkr(remaining)}"
+
+        if (salaries.isEmpty()) {
+            binding.salariesContainer.addView(emptyTextView("No payroll records for ${selectedMonthKey()}. Tap '+ Add Salary Record' to create one."))
+            return
+        }
 
         for (sal in salaries) {
-            val rowLayout = LinearLayout(requireContext()).apply {
+            val row = LinearLayout(requireContext()).apply {
                 orientation = LinearLayout.VERTICAL
-                val p = (8 * resources.displayMetrics.density).toInt()
-                setPadding(0, p, 0, p)
+                setPadding(0, dp(8), 0, dp(8))
             }
-
-            val infoTv = TextView(requireContext()).apply {
-                text = "${sal.employeeName} (${sal.designation.ifEmpty { sal.role.uppercase() }})\nMonthly: PKR ${String.format(locale, "%.2f", sal.monthlySalary)} | Paid: PKR ${String.format(locale, "%.2f", sal.amountPaid)} • [${sal.status.uppercase()}]"
-                setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall)
+            row.addView(TextView(requireContext()).apply {
+                text = "${sal.employeeName} (${sal.designation.ifEmpty { sal.role.uppercase() }}) • [${sal.status.uppercase()}]"
                 setTextColor(requireContext().getColor(R.color.main_text))
+                textSize = 13f
+                paint.isFakeBoldText = true
+            })
+            val statusColor = when (sal.status.lowercase()) {
+                "paid" -> R.color.cafe_success
+                "partial" -> R.color.cafe_warning
+                else -> R.color.cafe_error
             }
+            row.addView(TextView(requireContext()).apply {
+                text = "Monthly: ${formatPkr(sal.monthlySalary)} | Paid: ${formatPkr(sal.amountPaid)} | Due: ${formatPkr(sal.remainingBalance)}"
+                setTextColor(requireContext().getColor(statusColor))
+                textSize = 11.5f
+            })
 
-            val paySalaryBtn = MaterialButton(requireContext(), null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-                text = "Record Salary Payment"
-                textSize = 10f
-                val params = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                    topMargin = 4
-                }
-                layoutParams = params
-                setOnClickListener {
-                    showRecordSalaryPaymentDialog(sal)
-                }
+            val btns = LinearLayout(requireContext()).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, dp(6), 0, 0)
             }
-
-            rowLayout.addView(infoTv)
-            rowLayout.addView(paySalaryBtn)
-
-            val divider = View(requireContext()).apply {
-                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1).apply {
-                    setMargins(0, 4, 0, 4)
+            btns.addView(smallOutlinedBtn("Pay") { showRecordSalaryPaymentDialog(sal) })
+            btns.addView(smallOutlinedBtn("Edit", marginStartDp = 6) { showAddEditSalaryDialog(sal) })
+            btns.addView(smallOutlinedBtn("History", marginStartDp = 6) { showHistoryDialog("${sal.employeeName} Salary History", sal.paymentHistory) })
+            btns.addView(smallOutlinedBtn("Del", marginStartDp = 6, colorRes = R.color.cafe_error) {
+                confirmDelete("Delete Salary Record", "Delete payroll entry for ${sal.employeeName} (${sal.monthYear})?") {
+                    DashboardRepository.deleteSalaryRecord(sal.id, sal.employeeName, actorName(), onSuccess = {
+                        if (isAdded) Toast.makeText(requireContext(), "Deleted salary record", Toast.LENGTH_SHORT).show()
+                    }, onFailure = { e ->
+                        if (isAdded) Toast.makeText(requireContext(), "Error: $e", Toast.LENGTH_SHORT).show()
+                    })
                 }
-                setBackgroundColor(requireContext().getColor(R.color.input_background))
-            }
+            })
 
-            binding.salariesContainer.addView(rowLayout)
-            binding.salariesContainer.addView(divider)
+            row.addView(btns)
+            binding.salariesContainer.addView(row)
+            binding.salariesContainer.addView(thinDivider())
         }
     }
 
     private fun updateAttendanceUI(attendance: List<AttendanceRecord>) {
         binding.attendanceContainer.removeAllViews()
+        val today = DashboardRepository.todayDateKey()
+        val todayRecords = attendance.filter { it.date == today }
+        binding.attendanceHeaderTv.text = "Employee Attendance Audit (${todayRecords.size} today)"
 
         if (attendance.isEmpty()) {
-            val emptyTv = TextView(requireContext()).apply {
-                text = "No employee attendance records found."
-                setTextColor(requireContext().getColor(R.color.muted_text))
+            binding.attendanceContainer.addView(emptyTextView("No employee attendance records found yet."))
+            return
+        }
+
+        for (att in attendance.take(15)) {
+            val statusColor = when (att.status.lowercase()) {
+                "present" -> R.color.cafe_success
+                "late" -> R.color.cafe_warning
+                else -> R.color.cafe_error
             }
-            binding.attendanceContainer.addView(emptyTv)
-        } else {
-            for (att in attendance.take(10)) {
-                val attTv = TextView(requireContext()).apply {
-                    text = "• ${att.date}: ${att.userName} (${att.role.uppercase()}) ➔ Status: ${att.status.uppercase()} at ${att.timeIn}"
-                    setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall)
-                    setTextColor(requireContext().getColor(R.color.muted_text))
-                    setPadding(0, 4, 0, 4)
-                }
-                binding.attendanceContainer.addView(attTv)
-            }
+            binding.attendanceContainer.addView(TextView(requireContext()).apply {
+                text = "• ${att.date}: ${att.userName} (${att.role.uppercase()}) — ${att.status.uppercase()} at ${att.timeIn}"
+                setTextColor(requireContext().getColor(statusColor))
+                textSize = 12f
+                setPadding(0, dp(3), 0, dp(3))
+            })
         }
     }
 
@@ -465,66 +994,133 @@ class OwnerFragment : Fragment(R.layout.fragment_owner) {
         binding.activityMonitorContainer.removeAllViews()
 
         if (logs.isEmpty()) {
-            val emptyTv = TextView(requireContext()).apply {
-                text = "No employee activities recorded."
-                setTextColor(requireContext().getColor(R.color.muted_text))
-            }
-            binding.activityMonitorContainer.addView(emptyTv)
-        } else {
-            val sdf = SimpleDateFormat("hh:mm a, dd MMM", Locale.getDefault()).apply { timeZone = TimeZone.getTimeZone("Asia/Karachi") }
-            for (log in logs.take(12)) {
-                val actor = log["actorName"] as? String ?: "Staff"
-                val role = log["role"] as? String ?: "staff"
-                val details = log["details"] as? String ?: ""
-                val ts = (log["timestamp"] as? Long) ?: System.currentTimeMillis()
+            binding.activityMonitorContainer.addView(emptyTextView("No employee activities recorded yet."))
+            return
+        }
 
-                val logTv = TextView(requireContext()).apply {
-                    text = "• [${role.uppercase()}] $actor: $details at ${sdf.format(Date(ts))}"
-                    setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall)
-                    setTextColor(requireContext().getColor(R.color.main_text))
-                    setPadding(0, 4, 0, 4)
-                }
-                binding.activityMonitorContainer.addView(logTv)
-            }
+        for (log in logs.take(15)) {
+            val actor = log["actorName"] as? String ?: "Staff"
+            val role = log["role"] as? String ?: "staff"
+            val details = log["details"] as? String ?: ""
+            val ts = (log["timestamp"] as? Long) ?: System.currentTimeMillis()
+            binding.activityMonitorContainer.addView(TextView(requireContext()).apply {
+                text = "• [${role.uppercase()}] $actor: $details • ${DashboardRepository.formatKarachiTime(ts)}"
+                setTextColor(requireContext().getColor(R.color.main_text))
+                textSize = 11.5f
+                setPadding(0, dp(3), 0, dp(3))
+            })
         }
     }
 
+    private fun updateStaffUI(staffList: List<User>) {
+        binding.staffContainer.removeAllViews()
+        val activeCount = staffList.count { it.accountStatus.equals("active", ignoreCase = true) }
+        binding.staffListHeader.text = "Manage Staff & Roles ($activeCount/${staffList.size} active)"
+
+        if (staffList.isEmpty()) {
+            binding.staffContainer.addView(emptyTextView("No employee accounts found."))
+            return
+        }
+
+        for (staff in staffList) {
+            val row = LinearLayout(requireContext()).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, dp(10), 0, dp(10))
+            }
+            val designationText = if (staff.role.lowercase() == "kitchen" && staff.kitchenDesignation.isNotEmpty()) {
+                " (${staff.kitchenDesignation})"
+            } else ""
+            row.addView(TextView(requireContext()).apply {
+                text = "${staff.name} [${staff.role.uppercase()}$designationText]"
+                setTextColor(requireContext().getColor(R.color.main_text))
+                textSize = 13.5f
+                paint.isFakeBoldText = true
+            })
+            val isActive = staff.accountStatus.equals("active", ignoreCase = true)
+            row.addView(TextView(requireContext()).apply {
+                text = "${staff.email} • ${staff.accountStatus.uppercase()}"
+                setTextColor(requireContext().getColor(if (isActive) R.color.cafe_success else R.color.cafe_error))
+                textSize = 11.5f
+            })
+
+            val btns1 = LinearLayout(requireContext()).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, dp(6), 0, 0)
+            }
+            val isSelf = staff.uid == currentUser?.uid
+            btns1.addView(smallOutlinedBtn("Edit Role") { showEditEmployeeRoleDialog(staff) })
+            btns1.addView(smallOutlinedBtn("Reset Pwd", marginStartDp = 6) {
+                AuthManager.resetEmployeePassword(staff.email, onSuccess = {
+                    if (isAdded) Toast.makeText(requireContext(), "Reset email sent to ${staff.email}", Toast.LENGTH_LONG).show()
+                }, onFailure = { e ->
+                    if (isAdded) Toast.makeText(requireContext(), "Reset failed: $e", Toast.LENGTH_SHORT).show()
+                })
+            })
+            if (!isSelf) {
+                btns1.addView(smallOutlinedBtn(if (isActive) "Deactivate" else "Activate", marginStartDp = 6) {
+                    AuthManager.updateEmployeeStatus(staff.uid, !isActive, onSuccess = {
+                        if (isAdded) Toast.makeText(requireContext(), "Status updated for ${staff.name}", Toast.LENGTH_SHORT).show()
+                    }, onFailure = { e ->
+                        if (isAdded) Toast.makeText(requireContext(), "Update failed: $e", Toast.LENGTH_SHORT).show()
+                    })
+                })
+                btns1.addView(smallOutlinedBtn("Del", marginStartDp = 6, colorRes = R.color.cafe_error) {
+                    confirmDelete("Delete Employee Profile", "Delete profile for ${staff.name} (${staff.email})?") {
+                        AuthManager.deleteEmployeeProfile(staff.uid, onSuccess = {
+                            if (isAdded) Toast.makeText(requireContext(), "Deleted ${staff.name}", Toast.LENGTH_SHORT).show()
+                        }, onFailure = { e ->
+                            if (isAdded) Toast.makeText(requireContext(), "Error: $e", Toast.LENGTH_SHORT).show()
+                        })
+                    }
+                })
+            }
+
+            row.addView(btns1)
+            binding.staffContainer.addView(row)
+            binding.staffContainer.addView(thinDivider())
+        }
+    }
+
+    // --- Dialogs ---
+
     private fun showAutomatedReportDialog() {
-        val layout = LinearLayout(requireContext()).apply {
-            orientation = LinearLayout.VERTICAL
-            val p = (16 * resources.displayMetrics.density).toInt()
-            setPadding(p, p, p, p)
-        }
-
+        val layout = paddedDialogLayout()
         val typeSpinner = Spinner(requireContext()).apply {
-            adapter = ArrayAdapter(
-                requireContext(),
-                android.R.layout.simple_spinner_dropdown_item,
-                arrayOf("Daily", "Monthly", "Yearly")
-            )
+            adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, arrayOf("Daily", "Monthly", "Yearly"))
         }
-
         val keyEt = EditText(requireContext()).apply {
-            hint = "Target Key (e.g. 2025-05-20, 2025-05, or 2025)"
-            setText(SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).apply { timeZone = TimeZone.getTimeZone("Asia/Karachi") }.format(Date()))
+            hint = "Target Key (e.g. 2026-12-27, 2026-12, 2026)"
+            setText(DashboardRepository.todayDateKey())
             inputType = InputType.TYPE_CLASS_TEXT
         }
+        typeSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                keyEt.setText(
+                    when (position) {
+                        0 -> DashboardRepository.todayDateKey()
+                        1 -> DashboardRepository.currentMonthKey()
+                        else -> DashboardRepository.currentYearKey()
+                    }
+                )
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
 
-        layout.addView(TextView(requireContext()).apply { text = "Select Report Timeframe:"; setPadding(0, 0, 0, 4) })
+        layout.addView(TextView(requireContext()).apply { text = "Report Timeframe:" })
         layout.addView(typeSpinner)
         layout.addView(keyEt)
 
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Generate Automated Business Report (CSV)")
+            .setTitle("Generate Automated Business Report")
             .setView(layout)
-            .setPositiveButton("Export CSV") { dialog, _ ->
+            .setPositiveButton("Export & Share") { _, _ ->
                 val type = typeSpinner.selectedItem.toString()
                 val key = keyEt.text.toString().trim()
                 if (key.isEmpty()) {
-                    Toast.makeText(requireContext(), "Please enter a valid target key", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(requireContext(), "Enter a valid date/month/year key", Toast.LENGTH_SHORT).show()
                 } else {
-                    try {
-                        val file = BusinessReportGenerator.exportAutomatedBusinessReport(
+                    exportAndOfferShare {
+                        BusinessReportGenerator.exportAutomatedBusinessReport(
                             context = requireContext(),
                             timeframeType = type,
                             targetKey = key,
@@ -533,494 +1129,666 @@ class OwnerFragment : Fragment(R.layout.fragment_owner) {
                             inventory = currentInventory,
                             vendors = currentVendors
                         )
-                        Toast.makeText(requireContext(), "Exported Automated Report: ${file.name}", Toast.LENGTH_LONG).show()
-                    } catch (e: Exception) {
-                        Toast.makeText(requireContext(), "Export failed: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
                     }
                 }
-                dialog.dismiss()
             }
-            .setNegativeButton("Cancel") { dialog, _ -> dialog.dismiss() }
+            .setNegativeButton("Cancel", null)
             .show()
     }
 
-    private fun showRecordSalaryPaymentDialog(salary: SalaryRecord) {
-        val input = EditText(requireContext()).apply {
-            hint = "Payment Amount in PKR (e.g. 20000.0)"
-            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
-            val p = (16 * resources.displayMetrics.density).toInt()
-            setPadding(p, p, p, p)
+    private fun showAddEditFoodItemDialog(existing: MenuItem?) {
+        val layout = paddedDialogLayout()
+        val categories = arrayOf("Tea and Coffee", "Breakfast", "Sandwiches", "Burgers", "Snacks", "Desserts", "Cold Drinks", "Special Items")
+
+        val nameEt = EditText(requireContext()).apply {
+            hint = "Dish Name"
+            setText(existing?.name ?: "")
         }
+        val categorySpinner = Spinner(requireContext()).apply {
+            adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, categories)
+            val idx = categories.indexOfFirst { it.equals(existing?.category, ignoreCase = true) }
+            if (idx >= 0) setSelection(idx)
+        }
+        val iconSpinner = Spinner(requireContext()).apply {
+            adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, iconOptions.map { it.first })
+            val idx = iconOptions.indexOfFirst { it.second == existing?.imageResName }
+            if (idx >= 0) setSelection(idx)
+        }
+        val priceEt = EditText(requireContext()).apply {
+            hint = "Price (PKR)"
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setText(existing?.price?.toString() ?: "")
+        }
+        val descEt = EditText(requireContext()).apply {
+            hint = "Short Description"
+            setText(existing?.description ?: "")
+        }
+        val ingredientsEt = EditText(requireContext()).apply {
+            hint = "Ingredients (comma separated)"
+            setText(existing?.ingredients ?: "")
+        }
+        val availCb = CheckBox(requireContext()).apply {
+            text = "Available on Customer Menu"
+            isChecked = existing?.isAvailable ?: true
+        }
+
+        layout.addView(nameEt)
+        layout.addView(TextView(requireContext()).apply { text = "Category:"; setPadding(0, dp(8), 0, 0) })
+        layout.addView(categorySpinner)
+        layout.addView(TextView(requireContext()).apply { text = "Dish Icon:"; setPadding(0, dp(8), 0, 0) })
+        layout.addView(iconSpinner)
+        layout.addView(priceEt)
+        layout.addView(descEt)
+        layout.addView(ingredientsEt)
+        layout.addView(availCb)
 
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Record Salary Payment for ${salary.employeeName}")
-            .setMessage("Monthly Salary: PKR ${String.format(Locale.getDefault(), "%.2f", salary.monthlySalary)} | Remaining: PKR ${String.format(Locale.getDefault(), "%.2f", salary.remainingBalance)}")
-            .setView(input)
-            .setPositiveButton("Record Payment") { dialog, _ ->
-                val payAmt = input.text.toString().toDoubleOrNull() ?: 0.0
-                if (payAmt <= 0.0) {
-                    Toast.makeText(requireContext(), "Please enter a valid payment amount", Toast.LENGTH_SHORT).show()
-                } else {
-                    DashboardRepository.recordSalaryPayment(
-                        salaryId = salary.id,
-                        paymentAmount = payAmt,
-                        note = "Owner Payroll Disbursement",
-                        onSuccess = {
-                            Toast.makeText(requireContext(), "Paid PKR $payAmt to ${salary.employeeName}", Toast.LENGTH_SHORT).show()
-                        },
-                        onFailure = { errorMsg ->
-                            Toast.makeText(requireContext(), "Error: $errorMsg", Toast.LENGTH_SHORT).show()
-                        }
-                    )
+            .setTitle(if (existing == null) "Add New Menu Item" else "Edit ${existing.name}")
+            .setView(layout)
+            .setPositiveButton("Save") { _, _ ->
+                val name = nameEt.text.toString().trim()
+                val price = priceEt.text.toString().toDoubleOrNull() ?: 0.0
+                if (name.isEmpty() || price <= 0.0) {
+                    Toast.makeText(requireContext(), "Enter valid name and price", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
                 }
-                dialog.dismiss()
+                val item = MenuItem(
+                    id = existing?.id ?: "",
+                    name = name,
+                    category = categorySpinner.selectedItem.toString(),
+                    price = price,
+                    description = descEt.text.toString().trim(),
+                    ingredients = ingredientsEt.text.toString().trim(),
+                    imageResName = iconOptions[iconSpinner.selectedItemPosition].second,
+                    is3dAvailable = existing?.is3dAvailable ?: true,
+                    isAvailable = availCb.isChecked
+                )
+                DashboardRepository.saveMenuItem(item, onSuccess = {
+                    if (isAdded) Toast.makeText(requireContext(), "Saved '$name' to Menu!", Toast.LENGTH_SHORT).show()
+                }, onFailure = { e ->
+                    if (isAdded) Toast.makeText(requireContext(), "Save failed: $e", Toast.LENGTH_LONG).show()
+                })
             }
-            .setNegativeButton("Cancel") { dialog, _ -> dialog.dismiss() }
+            .setNegativeButton("Cancel", null)
             .show()
     }
 
-    private fun showRecordExpenseDialog() {
-        val layout = LinearLayout(requireContext()).apply {
-            orientation = LinearLayout.VERTICAL
-            val p = (16 * resources.displayMetrics.density).toInt()
-            setPadding(p, p, p, p)
-        }
-
+    private fun showAddEditExpenseDialog(existing: Expense?) {
+        val layout = paddedDialogLayout()
+        val categories = arrayOf(
+            "Electricity bill", "Gas bill", "Water bill", "Internet bill",
+            "Employee salaries", "Raw material purchases", "Vendor payments",
+            "Maintenance", "Rent", "Miscellaneous expenses"
+        )
         val categorySpinner = Spinner(requireContext()).apply {
-            adapter = ArrayAdapter(
-                requireContext(),
-                android.R.layout.simple_spinner_dropdown_item,
-                arrayOf(
-                    "Electricity bill",
-                    "Gas bill",
-                    "Water bill",
-                    "Internet bill",
-                    "Employee salaries",
-                    "Raw material purchases",
-                    "Vendor payments",
-                    "Maintenance",
-                    "Miscellaneous expenses"
-                )
-            )
+            adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, categories)
+            val idx = categories.indexOfFirst { it.equals(existing?.category, ignoreCase = true) }
+            if (idx >= 0) setSelection(idx)
         }
-
         val amountEt = EditText(requireContext()).apply {
-            hint = "Expense Amount in PKR (e.g. 5000.0)"
+            hint = "Amount (PKR)"
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setText(existing?.amount?.toString() ?: "")
         }
-
         val descEt = EditText(requireContext()).apply {
-            hint = "Expense Description / Details"
-            inputType = InputType.TYPE_CLASS_TEXT
+            hint = "Description / Details"
+            setText(existing?.description ?: "")
         }
-
         val vendorEt = EditText(requireContext()).apply {
-            hint = "Vendor / Service Provider Name"
-            inputType = InputType.TYPE_CLASS_TEXT
+            hint = "Vendor / Service Provider"
+            setText(existing?.vendorName ?: "")
         }
-
-        layout.addView(TextView(requireContext()).apply { text = "Select Category:"; setPadding(0, 0, 0, 4) })
+        layout.addView(TextView(requireContext()).apply { text = "Category:" })
         layout.addView(categorySpinner)
         layout.addView(amountEt)
         layout.addView(descEt)
         layout.addView(vendorEt)
 
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Record Operational Expense")
+            .setTitle(if (existing == null) "Record Operational Expense" else "Edit Expense")
             .setView(layout)
-            .setPositiveButton("Record Expense") { dialog, _ ->
-                val category = categorySpinner.selectedItem.toString()
+            .setPositiveButton("Save") { _, _ ->
                 val amount = amountEt.text.toString().toDoubleOrNull() ?: 0.0
                 val desc = descEt.text.toString().trim()
-                val vendor = vendorEt.text.toString().trim()
-
                 if (amount <= 0.0 || desc.isEmpty()) {
-                    Toast.makeText(requireContext(), "Please enter valid amount and description", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(requireContext(), "Enter valid amount and description", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                val expense = Expense(
+                    id = existing?.id ?: "",
+                    category = categorySpinner.selectedItem.toString(),
+                    description = desc,
+                    amount = amount,
+                    vendorName = vendorEt.text.toString().trim(),
+                    dateRecorded = existing?.dateRecorded ?: System.currentTimeMillis(),
+                    recordedBy = existing?.recordedBy ?: actorName()
+                )
+                if (existing == null) {
+                    DashboardRepository.addExpense(expense, onSuccess = {
+                        if (isAdded) Toast.makeText(requireContext(), "Recorded expense ${formatPkr(amount)}", Toast.LENGTH_SHORT).show()
+                    }, onFailure = { e ->
+                        if (isAdded) Toast.makeText(requireContext(), "Error: $e", Toast.LENGTH_SHORT).show()
+                    })
                 } else {
-                    val exp = Expense(
-                        category = category,
-                        description = desc,
-                        amount = amount,
-                        vendorName = vendor,
-                        dateRecorded = System.currentTimeMillis()
-                    )
-                    DashboardRepository.addExpense(exp, onSuccess = {
-                        Toast.makeText(requireContext(), "Recorded expense PKR $amount", Toast.LENGTH_SHORT).show()
-                    }, onFailure = { errorMsg ->
-                        Toast.makeText(requireContext(), "Error: $errorMsg", Toast.LENGTH_SHORT).show()
+                    DashboardRepository.updateExpense(expense, actorName(), onSuccess = {
+                        if (isAdded) Toast.makeText(requireContext(), "Expense updated", Toast.LENGTH_SHORT).show()
+                    }, onFailure = { e ->
+                        if (isAdded) Toast.makeText(requireContext(), "Error: $e", Toast.LENGTH_SHORT).show()
                     })
                 }
-                dialog.dismiss()
             }
-            .setNegativeButton("Cancel") { dialog, _ -> dialog.dismiss() }
+            .setNegativeButton("Cancel", null)
             .show()
     }
 
-    private fun showAddVendorDialog() {
-        val layout = LinearLayout(requireContext()).apply {
-            orientation = LinearLayout.VERTICAL
-            val p = (16 * resources.displayMetrics.density).toInt()
-            setPadding(p, p, p, p)
-        }
-
-        val nameEt = EditText(requireContext()).apply {
-            hint = "Vendor Name (e.g. Lahore Dairy Co.)"
-            inputType = InputType.TYPE_CLASS_TEXT
-        }
-
+    private fun showAddEditVendorDialog(existing: Vendor?) {
+        val layout = paddedDialogLayout()
+        val nameEt = EditText(requireContext()).apply { hint = "Vendor Name"; setText(existing?.vendorName ?: "") }
         val contactEt = EditText(requireContext()).apply {
-            hint = "Contact Info / Phone Number"
+            hint = "Phone / Contact"
             inputType = InputType.TYPE_CLASS_PHONE
+            setText(existing?.contactInfo ?: "")
         }
-
         val payableEt = EditText(requireContext()).apply {
-            hint = "Total Payable Amount (PKR)"
+            hint = "Total Payable (PKR)"
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setText(existing?.totalPayable?.toString() ?: "")
         }
-
         val paidEt = EditText(requireContext()).apply {
-            hint = "Amount Already Paid (PKR)"
+            hint = "Amount Paid (PKR)"
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setText(existing?.amountPaid?.toString() ?: "0")
         }
-
         layout.addView(nameEt)
         layout.addView(contactEt)
         layout.addView(payableEt)
         layout.addView(paidEt)
 
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Add Vendor Profile")
+            .setTitle(if (existing == null) "Add Vendor Profile" else "Edit ${existing.vendorName}")
             .setView(layout)
-            .setPositiveButton("Save Vendor") { dialog, _ ->
+            .setPositiveButton("Save") { _, _ ->
                 val name = nameEt.text.toString().trim()
-                val contact = contactEt.text.toString().trim()
                 val payable = payableEt.text.toString().toDoubleOrNull() ?: 0.0
                 val paid = paidEt.text.toString().toDoubleOrNull() ?: 0.0
-
                 if (name.isEmpty()) {
-                    Toast.makeText(requireContext(), "Please enter vendor name", Toast.LENGTH_SHORT).show()
-                } else {
-                    val vendor = Vendor(
-                        vendorName = name,
-                        contactInfo = contact,
-                        totalPayable = payable,
-                        amountPaid = paid,
-                        remainingBalance = (payable - paid).coerceAtLeast(0.0)
-                    )
-                    DashboardRepository.saveVendor(vendor, onSuccess = {
-                        Toast.makeText(requireContext(), "Saved Vendor profile for $name", Toast.LENGTH_SHORT).show()
-                    }, onFailure = { errorMsg ->
-                        Toast.makeText(requireContext(), "Error: $errorMsg", Toast.LENGTH_SHORT).show()
-                    })
+                    Toast.makeText(requireContext(), "Enter vendor name", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
                 }
-                dialog.dismiss()
+                val vendor = Vendor(
+                    id = existing?.id ?: "",
+                    vendorName = name,
+                    contactInfo = contactEt.text.toString().trim(),
+                    totalPayable = payable,
+                    amountPaid = paid,
+                    remainingBalance = (payable - paid).coerceAtLeast(0.0),
+                    paymentHistory = existing?.paymentHistory ?: emptyList(),
+                    lastPaymentDate = existing?.lastPaymentDate ?: System.currentTimeMillis()
+                )
+                DashboardRepository.saveVendor(vendor, actorName(), onSuccess = {
+                    if (isAdded) Toast.makeText(requireContext(), "Saved vendor $name", Toast.LENGTH_SHORT).show()
+                }, onFailure = { e ->
+                    if (isAdded) Toast.makeText(requireContext(), "Error: $e", Toast.LENGTH_SHORT).show()
+                })
             }
-            .setNegativeButton("Cancel") { dialog, _ -> dialog.dismiss() }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showAddVendorInvoiceDialog(vendor: Vendor) {
+        val layout = paddedDialogLayout()
+        val amtEt = EditText(requireContext()).apply {
+            hint = "New Invoice Amount (PKR)"
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+        }
+        val noteEt = EditText(requireContext()).apply { hint = "Invoice Note (e.g. Milk supply)" }
+        layout.addView(amtEt)
+        layout.addView(noteEt)
+
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Add Payable Invoice — ${vendor.vendorName}")
+            .setView(layout)
+            .setPositiveButton("Add Invoice") { _, _ ->
+                val amt = amtEt.text.toString().toDoubleOrNull() ?: 0.0
+                if (amt <= 0.0) {
+                    Toast.makeText(requireContext(), "Enter a valid amount", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                DashboardRepository.addVendorPayable(vendor.id, amt, noteEt.text.toString().trim(), actorName(), onSuccess = {
+                    if (isAdded) Toast.makeText(requireContext(), "Added invoice ${formatPkr(amt)}", Toast.LENGTH_SHORT).show()
+                }, onFailure = { e ->
+                    if (isAdded) Toast.makeText(requireContext(), "Error: $e", Toast.LENGTH_SHORT).show()
+                })
+            }
+            .setNegativeButton("Cancel", null)
             .show()
     }
 
     private fun showRecordVendorPaymentDialog(vendor: Vendor) {
-        val input = EditText(requireContext()).apply {
-            hint = "Payment Amount in PKR (e.g. 10000.0)"
+        val layout = paddedDialogLayout()
+        val amtEt = EditText(requireContext()).apply {
+            hint = "Payment Amount (PKR)"
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
-            val p = (16 * resources.displayMetrics.density).toInt()
-            setPadding(p, p, p, p)
         }
+        val noteEt = EditText(requireContext()).apply { hint = "Note (e.g. Bank transfer / Cash)" }
+        val logExpenseCb = CheckBox(requireContext()).apply {
+            text = "Also record as Operational Expense (updates P&L)"
+            isChecked = true
+        }
+        layout.addView(amtEt)
+        layout.addView(noteEt)
+        layout.addView(logExpenseCb)
 
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Record Payment for ${vendor.vendorName}")
-            .setMessage("Remaining Outstanding Balance: PKR ${String.format(Locale.getDefault(), "%.2f", vendor.remainingBalance)}")
-            .setView(input)
-            .setPositiveButton("Record Payment") { dialog, _ ->
-                val payAmt = input.text.toString().toDoubleOrNull() ?: 0.0
+            .setTitle("Pay ${vendor.vendorName}")
+            .setMessage("Remaining Balance: ${formatPkr(vendor.remainingBalance)}")
+            .setView(layout)
+            .setPositiveButton("Record Payment") { _, _ ->
+                val payAmt = amtEt.text.toString().toDoubleOrNull() ?: 0.0
+                val note = noteEt.text.toString().trim()
                 if (payAmt <= 0.0) {
-                    Toast.makeText(requireContext(), "Please enter a valid payment amount", Toast.LENGTH_SHORT).show()
-                } else {
-                    DashboardRepository.recordVendorPayment(
-                        vendorId = vendor.id,
-                        paymentAmount = payAmt,
-                        note = "Owner Payment Record",
-                        onSuccess = {
-                            Toast.makeText(requireContext(), "Payment of PKR $payAmt recorded for ${vendor.vendorName}", Toast.LENGTH_SHORT).show()
-                        },
-                        onFailure = { errorMsg ->
-                            Toast.makeText(requireContext(), "Error: $errorMsg", Toast.LENGTH_SHORT).show()
-                        }
-                    )
+                    Toast.makeText(requireContext(), "Enter a valid payment amount", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
                 }
-                dialog.dismiss()
+                DashboardRepository.recordVendorPayment(vendor.id, payAmt, note, actorName(), onSuccess = {
+                    if (logExpenseCb.isChecked) {
+                        DashboardRepository.addExpense(
+                            Expense(
+                                category = "Vendor payments",
+                                description = "Paid ${vendor.vendorName}${if (note.isNotEmpty()) " ($note)" else ""}",
+                                amount = payAmt,
+                                vendorName = vendor.vendorName,
+                                dateRecorded = System.currentTimeMillis(),
+                                recordedBy = actorName()
+                            ),
+                            onSuccess = {},
+                            onFailure = {}
+                        )
+                    }
+                    if (isAdded) Toast.makeText(requireContext(), "Paid ${formatPkr(payAmt)} to ${vendor.vendorName}", Toast.LENGTH_SHORT).show()
+                }, onFailure = { e ->
+                    if (isAdded) Toast.makeText(requireContext(), "Error: $e", Toast.LENGTH_SHORT).show()
+                })
             }
-            .setNegativeButton("Cancel") { dialog, _ -> dialog.dismiss() }
+            .setNegativeButton("Cancel", null)
             .show()
     }
 
-    private fun loadStaffList() {
-        AuthManager.db.collection("users")
-            .whereIn("role", listOf("manager", "cashier", "kitchen", "owner"))
-            .get()
-            .addOnSuccessListener { querySnapshot ->
-                if (!isAdded) return@addOnSuccessListener
-                binding.staffContainer.removeAllViews()
-                val staffList = querySnapshot.documents.mapNotNull { it.toObject(User::class.java) }
+    private fun showAddEditSalaryDialog(existing: SalaryRecord?) {
+        val layout = paddedDialogLayout()
+        val nameEt = EditText(requireContext()).apply { hint = "Employee Name"; setText(existing?.employeeName ?: "") }
+        val roles = arrayOf("manager", "cashier", "kitchen", "owner")
+        val roleSpinner = Spinner(requireContext()).apply {
+            adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, roles.map { it.replaceFirstChar { c -> c.uppercase() } })
+            val idx = roles.indexOfFirst { it.equals(existing?.role, ignoreCase = true) }
+            if (idx >= 0) setSelection(idx)
+        }
+        val desigEt = EditText(requireContext()).apply { hint = "Designation (e.g. Line Chef)"; setText(existing?.designation ?: "") }
+        val monthlyEt = EditText(requireContext()).apply {
+            hint = "Monthly Salary (PKR)"
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setText(existing?.monthlySalary?.toString() ?: "")
+        }
+        val paidEt = EditText(requireContext()).apply {
+            hint = "Amount Paid (PKR)"
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setText(existing?.amountPaid?.toString() ?: "0")
+        }
 
-                if (staffList.isEmpty()) {
-                    val emptyTv = TextView(requireContext()).apply {
-                        text = "No employee accounts found."
-                        setTextColor(requireContext().getColor(R.color.muted_text))
-                    }
-                    binding.staffContainer.addView(emptyTv)
-                } else {
-                    for (staff in staffList) {
-                        addStaffItemView(staff)
-                    }
+        layout.addView(nameEt)
+        layout.addView(TextView(requireContext()).apply { text = "Role:"; setPadding(0, dp(6), 0, 0) })
+        layout.addView(roleSpinner)
+        layout.addView(desigEt)
+        layout.addView(monthlyEt)
+        layout.addView(paidEt)
+
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(if (existing == null) "Add Salary Record (${selectedMonthKey()})" else "Edit ${existing.employeeName} Salary")
+            .setView(layout)
+            .setPositiveButton("Save") { _, _ ->
+                val empName = nameEt.text.toString().trim()
+                val monthly = monthlyEt.text.toString().toDoubleOrNull() ?: 0.0
+                val paid = paidEt.text.toString().toDoubleOrNull() ?: 0.0
+                if (empName.isEmpty() || monthly <= 0.0) {
+                    Toast.makeText(requireContext(), "Enter valid name and salary amount", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
                 }
+                val sal = SalaryRecord(
+                    id = existing?.id ?: "",
+                    employeeUid = existing?.employeeUid ?: "",
+                    employeeName = empName,
+                    role = roles[roleSpinner.selectedItemPosition],
+                    designation = desigEt.text.toString().trim(),
+                    monthYear = existing?.monthYear ?: selectedMonthKey(),
+                    monthlySalary = monthly,
+                    amountPaid = paid,
+                    remainingBalance = (monthly - paid).coerceAtLeast(0.0),
+                    paymentHistory = existing?.paymentHistory ?: emptyList(),
+                    lastPaymentDate = existing?.lastPaymentDate ?: System.currentTimeMillis()
+                )
+                DashboardRepository.saveSalaryRecord(sal, actorName(), onSuccess = {
+                    if (isAdded) Toast.makeText(requireContext(), "Saved salary for $empName", Toast.LENGTH_SHORT).show()
+                }, onFailure = { e ->
+                    if (isAdded) Toast.makeText(requireContext(), "Error: $e", Toast.LENGTH_SHORT).show()
+                })
             }
-            .addOnFailureListener { e ->
-                if (!isAdded) return@addOnFailureListener
-                Toast.makeText(requireContext(), "Error loading staff: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
-            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
-    private fun addStaffItemView(staff: User) {
-        val itemLayout = LinearLayout(requireContext()).apply {
-            orientation = LinearLayout.VERTICAL
-            val paddingPx = (12 * resources.displayMetrics.density).toInt()
-            setPadding(0, paddingPx, 0, paddingPx)
+    private fun showRecordSalaryPaymentDialog(salary: SalaryRecord) {
+        val layout = paddedDialogLayout()
+        val amtEt = EditText(requireContext()).apply {
+            hint = "Payment Amount (PKR)"
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setText(if (salary.remainingBalance > 0) salary.remainingBalance.toString() else "")
         }
-
-        val nameRoleTv = TextView(requireContext()).apply {
-            val designationText = if (staff.role.lowercase() == "kitchen" && staff.kitchenDesignation.isNotEmpty()) {
-                " (${staff.kitchenDesignation})"
-            } else ""
-            text = "${staff.name} [${staff.role.uppercase()}$designationText]"
-            setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium)
-            setTextColor(requireContext().getColor(R.color.main_text))
+        val noteEt = EditText(requireContext()).apply { hint = "Note (e.g. Monthly payroll)" }
+        val logExpenseCb = CheckBox(requireContext()).apply {
+            text = "Also record as Operational Expense (updates P&L)"
+            isChecked = true
         }
+        layout.addView(amtEt)
+        layout.addView(noteEt)
+        layout.addView(logExpenseCb)
 
-        val emailStatusTv = TextView(requireContext()).apply {
-            text = "${staff.email} • Status: ${staff.accountStatus.uppercase()}"
-            setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall)
-            setTextColor(requireContext().getColor(R.color.muted_text))
-        }
-
-        val buttonContainer = LinearLayout(requireContext()).apply {
-            orientation = LinearLayout.HORIZONTAL
-            val marginTopPx = (8 * resources.displayMetrics.density).toInt()
-            setPadding(0, marginTopPx, 0, 0)
-        }
-
-        val toggleBtn = MaterialButton(requireContext(), null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-            val isActive = staff.accountStatus.lowercase() == "active"
-            text = if (isActive) "Deactivate" else "Activate"
-            textSize = 12f
-            setOnClickListener {
-                AuthManager.updateEmployeeStatus(staff.uid, !isActive, onSuccess = {
-                    Toast.makeText(requireContext(), "Status updated for ${staff.name}", Toast.LENGTH_SHORT).show()
-                    loadStaffList()
-                }, onFailure = { errorMsg ->
-                    Toast.makeText(requireContext(), "Update failed: $errorMsg", Toast.LENGTH_SHORT).show()
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Pay Salary — ${salary.employeeName}")
+            .setMessage("Monthly: ${formatPkr(salary.monthlySalary)} | Remaining: ${formatPkr(salary.remainingBalance)}")
+            .setView(layout)
+            .setPositiveButton("Record Payment") { _, _ ->
+                val payAmt = amtEt.text.toString().toDoubleOrNull() ?: 0.0
+                val note = noteEt.text.toString().trim()
+                if (payAmt <= 0.0) {
+                    Toast.makeText(requireContext(), "Enter a valid amount", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                DashboardRepository.recordSalaryPayment(salary.id, payAmt, note, actorName(), onSuccess = {
+                    if (logExpenseCb.isChecked) {
+                        DashboardRepository.addExpense(
+                            Expense(
+                                category = "Employee salaries",
+                                description = "Salary for ${salary.employeeName} (${salary.monthYear})",
+                                amount = payAmt,
+                                vendorName = salary.employeeName,
+                                dateRecorded = System.currentTimeMillis(),
+                                recordedBy = actorName()
+                            ),
+                            onSuccess = {},
+                            onFailure = {}
+                        )
+                    }
+                    if (isAdded) Toast.makeText(requireContext(), "Paid ${formatPkr(payAmt)} to ${salary.employeeName}", Toast.LENGTH_SHORT).show()
+                }, onFailure = { e ->
+                    if (isAdded) Toast.makeText(requireContext(), "Error: $e", Toast.LENGTH_SHORT).show()
                 })
             }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showMarkAttendanceDialog() {
+        if (currentStaff.isEmpty()) {
+            Toast.makeText(requireContext(), "No staff accounts found to mark attendance.", Toast.LENGTH_SHORT).show()
+            return
         }
-
-        val resetPasswordBtn = MaterialButton(requireContext(), null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-            text = "Reset Password"
-            textSize = 12f
-            val params = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                marginStart = (12 * resources.displayMetrics.density).toInt()
-            }
-            layoutParams = params
-            setOnClickListener {
-                AuthManager.resetEmployeePassword(staff.email, onSuccess = {
-                    Toast.makeText(requireContext(), "Reset email sent to ${staff.email}", Toast.LENGTH_LONG).show()
-                }, onFailure = { errorMsg ->
-                    Toast.makeText(requireContext(), "Reset failed: $errorMsg", Toast.LENGTH_SHORT).show()
-                })
-            }
+        val layout = paddedDialogLayout()
+        val staffSpinner = Spinner(requireContext()).apply {
+            adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, currentStaff.map { "${it.name} (${it.role})" })
         }
-
-        buttonContainer.addView(toggleBtn)
-        buttonContainer.addView(resetPasswordBtn)
-
-        itemLayout.addView(nameRoleTv)
-        itemLayout.addView(emailStatusTv)
-        itemLayout.addView(buttonContainer)
-
-        val divider = View(requireContext()).apply {
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1).apply {
-                setMargins(0, (8 * resources.displayMetrics.density).toInt(), 0, 0)
-            }
-            setBackgroundColor(requireContext().getColor(R.color.input_background))
+        val statuses = arrayOf("Present", "Late", "Absent")
+        val statusSpinner = Spinner(requireContext()).apply {
+            adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, statuses)
         }
+        layout.addView(TextView(requireContext()).apply { text = "Select Employee:" })
+        layout.addView(staffSpinner)
+        layout.addView(TextView(requireContext()).apply { text = "Status:"; setPadding(0, dp(8), 0, 0) })
+        layout.addView(statusSpinner)
 
-        binding.staffContainer.addView(itemLayout)
-        binding.staffContainer.addView(divider)
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Mark Staff Attendance (${DashboardRepository.todayDateKey()})")
+            .setView(layout)
+            .setPositiveButton("Save") { _, _ ->
+                val staff = currentStaff[staffSpinner.selectedItemPosition]
+                val status = statuses[statusSpinner.selectedItemPosition]
+                DashboardRepository.recordAttendance(
+                    userUid = staff.uid,
+                    userName = staff.name,
+                    role = staff.role,
+                    status = status,
+                    onSuccess = {
+                        if (isAdded) Toast.makeText(requireContext(), "${staff.name} marked $status", Toast.LENGTH_SHORT).show()
+                    },
+                    onFailure = { e ->
+                        if (isAdded) Toast.makeText(requireContext(), "Error: $e", Toast.LENGTH_SHORT).show()
+                    }
+                )
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun showAddEmployeeDialog() {
-        val layout = LinearLayout(requireContext()).apply {
-            orientation = LinearLayout.VERTICAL
-            val p = (16 * resources.displayMetrics.density).toInt()
-            setPadding(p, p, p, p)
-        }
-
+        val layout = paddedDialogLayout()
         val nameEt = EditText(requireContext()).apply {
             hint = "Employee Full Name"
             inputType = InputType.TYPE_TEXT_VARIATION_PERSON_NAME
         }
-
         val emailEt = EditText(requireContext()).apply {
             hint = "Employee Email Address"
             inputType = InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
         }
-
         val passwordEt = EditText(requireContext()).apply {
             hint = "Initial Password (min 6 chars)"
-            inputType = InputType.TYPE_TEXT_VARIATION_PASSWORD
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
-
+        val roles = arrayOf("Manager", "Cashier", "Kitchen")
         val roleSpinner = Spinner(requireContext()).apply {
-            adapter = ArrayAdapter(
-                requireContext(),
-                android.R.layout.simple_spinner_dropdown_item,
-                arrayOf("Manager", "Cashier", "Kitchen")
-            )
+            adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, roles)
         }
-
         val kitchenEt = EditText(requireContext()).apply {
             hint = "Kitchen Designation (e.g. Head Chef, Barista)"
-            inputType = InputType.TYPE_CLASS_TEXT
         }
 
         layout.addView(nameEt)
         layout.addView(emailEt)
         layout.addView(passwordEt)
-        layout.addView(TextView(requireContext()).apply { text = "Select Role:"; setPadding(0, 12, 0, 4) })
+        layout.addView(TextView(requireContext()).apply { text = "Select Role:"; setPadding(0, dp(8), 0, 0) })
         layout.addView(roleSpinner)
         layout.addView(kitchenEt)
 
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Add New Employee")
+            .setTitle("Add New Employee Account")
+            .setMessage("Creates a real login account without signing you out.")
             .setView(layout)
-            .setPositiveButton("Create Account") { dialog, _ ->
+            .setPositiveButton("Create Account") { _, _ ->
                 val name = nameEt.text.toString().trim()
                 val email = emailEt.text.toString().trim()
                 val password = passwordEt.text.toString().trim()
                 val role = roleSpinner.selectedItem.toString().lowercase()
-                val kitchenDesig = kitchenEt.text.toString().trim()
+                val desig = kitchenEt.text.toString().trim()
 
                 if (name.isEmpty() || email.isEmpty() || password.length < 6) {
-                    Toast.makeText(requireContext(), "Please fill in all fields (password min 6 chars)", Toast.LENGTH_SHORT).show()
-                } else {
-                    AuthManager.createEmployeeAccount(
-                        name = name,
-                        email = email,
-                        password = password,
-                        role = role,
-                        kitchenDesignation = kitchenDesig,
-                        onSuccess = {
-                            Toast.makeText(requireContext(), "Employee profile created for $name", Toast.LENGTH_SHORT).show()
-                            loadStaffList()
-                        },
-                        onFailure = { errorMsg ->
-                            Toast.makeText(requireContext(), "Error: $errorMsg", Toast.LENGTH_LONG).show()
-                        }
-                    )
+                    Toast.makeText(requireContext(), "Fill in all fields (password min 6 chars)", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
                 }
-                dialog.dismiss()
+                AuthManager.createEmployeeAccount(
+                    context = requireContext(),
+                    name = name,
+                    email = email,
+                    password = password,
+                    role = role,
+                    kitchenDesignation = desig,
+                    onSuccess = {
+                        if (isAdded) {
+                            DashboardRepository.logActivity("Employee Created", actorName(), "owner", "Created $role account for $name ($email)")
+                            Toast.makeText(requireContext(), "Login account created for $name!", Toast.LENGTH_LONG).show()
+                        }
+                    },
+                    onFailure = { e ->
+                        if (isAdded) Toast.makeText(requireContext(), "Error: $e", Toast.LENGTH_LONG).show()
+                    }
+                )
             }
-            .setNegativeButton("Cancel") { dialog, _ -> dialog.dismiss() }
+            .setNegativeButton("Cancel", null)
             .show()
     }
 
-    private fun showAddEditFoodItemDialog() {
-        val layout = LinearLayout(requireContext()).apply {
-            orientation = LinearLayout.VERTICAL
-            val p = (16 * resources.displayMetrics.density).toInt()
-            setPadding(p, p, p, p)
+    private fun showEditEmployeeRoleDialog(staff: User) {
+        val layout = paddedDialogLayout()
+        val roles = arrayOf("owner", "manager", "cashier", "kitchen")
+        val roleSpinner = Spinner(requireContext()).apply {
+            adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, roles.map { it.replaceFirstChar { c -> c.uppercase() } })
+            val idx = roles.indexOfFirst { it.equals(staff.role, ignoreCase = true) }
+            if (idx >= 0) setSelection(idx)
         }
-
-        val nameEt = EditText(requireContext()).apply {
-            hint = "Food Item Name"
-            inputType = InputType.TYPE_CLASS_TEXT
+        val desigEt = EditText(requireContext()).apply {
+            hint = "Kitchen Designation (if Kitchen role)"
+            setText(staff.kitchenDesignation)
         }
-
-        val categorySpinner = Spinner(requireContext()).apply {
-            adapter = ArrayAdapter(
-                requireContext(),
-                android.R.layout.simple_spinner_dropdown_item,
-                arrayOf(
-                    "Tea and Coffee",
-                    "Breakfast",
-                    "Sandwiches",
-                    "Burgers",
-                    "Snacks",
-                    "Desserts",
-                    "Cold Drinks",
-                    "Special Items"
-                )
-            )
-        }
-
-        val priceEt = EditText(requireContext()).apply {
-            hint = "Price in PKR (e.g. 250.0)"
-            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
-        }
-
-        val descEt = EditText(requireContext()).apply {
-            hint = "Short Description"
-            inputType = InputType.TYPE_CLASS_TEXT
-        }
-
-        val ingredientsEt = EditText(requireContext()).apply {
-            hint = "Ingredients (comma separated)"
-            inputType = InputType.TYPE_CLASS_TEXT
-        }
-
-        layout.addView(nameEt)
-        layout.addView(TextView(requireContext()).apply { text = "Select Category:"; setPadding(0, 12, 0, 4) })
-        layout.addView(categorySpinner)
-        layout.addView(priceEt)
-        layout.addView(descEt)
-        layout.addView(ingredientsEt)
+        layout.addView(TextView(requireContext()).apply { text = "Select New Role:" })
+        layout.addView(roleSpinner)
+        layout.addView(desigEt)
 
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Add / Edit Café Food Item")
+            .setTitle("Edit Role — ${staff.name}")
             .setView(layout)
-            .setPositiveButton("Save to Firestore") { dialog, _ ->
-                val name = nameEt.text.toString().trim()
-                val category = categorySpinner.selectedItem.toString()
-                val price = priceEt.text.toString().toDoubleOrNull() ?: 0.0
-                val desc = descEt.text.toString().trim()
-                val ingredients = ingredientsEt.text.toString().trim()
-
-                if (name.isEmpty() || price <= 0.0) {
-                    Toast.makeText(requireContext(), "Please enter a valid item name and price", Toast.LENGTH_SHORT).show()
-                } else {
-                    val newItem = MenuItem(
-                        name = name,
-                        category = category,
-                        price = price,
-                        description = desc,
-                        ingredients = ingredients,
-                        imageResName = "ic_food_chai",
-                        is3dAvailable = true,
-                        isAvailable = true
-                    )
-                    DashboardRepository.saveMenuItem(newItem, onSuccess = {
-                        Toast.makeText(requireContext(), "Saved '$name' to Cafe Menu!", Toast.LENGTH_SHORT).show()
-                    }, onFailure = { errorMsg ->
-                        Toast.makeText(requireContext(), "Failed to save item: $errorMsg", Toast.LENGTH_LONG).show()
-                    })
-                }
-                dialog.dismiss()
+            .setPositiveButton("Update Role") { _, _ ->
+                val newRole = roles[roleSpinner.selectedItemPosition]
+                AuthManager.updateEmployeeRole(
+                    uid = staff.uid,
+                    newRole = newRole,
+                    kitchenDesignation = desigEt.text.toString().trim(),
+                    onSuccess = {
+                        if (isAdded) {
+                            DashboardRepository.logActivity("Role Changed", actorName(), "owner", "Updated ${staff.name}'s role to $newRole")
+                            Toast.makeText(requireContext(), "Updated ${staff.name} to $newRole", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    onFailure = { e ->
+                        if (isAdded) Toast.makeText(requireContext(), "Error: $e", Toast.LENGTH_SHORT).show()
+                    }
+                )
             }
-            .setNegativeButton("Cancel") { dialog, _ -> dialog.dismiss() }
+            .setNegativeButton("Cancel", null)
             .show()
+    }
+
+    private fun showHistoryDialog(title: String, history: List<Map<String, Any>>) {
+        val msg = if (history.isEmpty()) {
+            "No payment or invoice transactions recorded yet."
+        } else {
+            history.reversed().joinToString("\n\n") { entry ->
+                val amt = (entry["amount"] as? Number)?.toDouble() ?: 0.0
+                val ts = (entry["date"] as? Number)?.toLong() ?: 0L
+                val type = entry["type"] as? String ?: "Payment"
+                val note = entry["note"] as? String ?: ""
+                "• [$type] ${formatPkr(amt)}\n  $note • ${if (ts > 0) DashboardRepository.formatKarachiTime(ts) else ""}"
+            }
+        }
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(title)
+            .setMessage(msg)
+            .setPositiveButton("Close", null)
+            .show()
+    }
+
+    private fun exportAndOfferShare(action: () -> File) {
+        try {
+            val file = action()
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle("Report Exported")
+                .setMessage("Saved CSV file:\n${file.name}\n\nWould you like to share it now (WhatsApp, Email, Drive)?")
+                .setPositiveButton("Share CSV") { _, _ ->
+                    try {
+                        CsvExporter.shareCsvFile(requireContext(), file, "Share ${file.name}")
+                    } catch (e: Exception) {
+                        Toast.makeText(requireContext(), "Unable to share: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                .setNegativeButton("Done", null)
+                .show()
+        } catch (e: Exception) {
+            Toast.makeText(requireContext(), "CSV Export Failed: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun confirmDelete(title: String, message: String, onConfirm: () -> Unit) {
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(title)
+            .setMessage(message)
+            .setPositiveButton("Delete") { _, _ -> onConfirm() }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    // --- UI Helpers ---
+
+    private fun actorName(): String = currentUser?.name?.ifEmpty { "Owner" } ?: "Owner"
+
+    private fun formatPkr(amount: Double): String = "PKR ${String.format(Locale.US, "%,.2f", amount)}"
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun paddedDialogLayout(): LinearLayout = LinearLayout(requireContext()).apply {
+        orientation = LinearLayout.VERTICAL
+        val p = dp(18)
+        setPadding(p, dp(10), p, dp(6))
+    }
+
+    private fun emptyTextView(message: String): TextView = TextView(requireContext()).apply {
+        text = message
+        setTextColor(requireContext().getColor(R.color.muted_text))
+        textSize = 12.5f
+        setPadding(0, dp(6), 0, dp(6))
+    }
+
+    private fun thinDivider(): View = View(requireContext()).apply {
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1).apply {
+            setMargins(0, dp(4), 0, dp(4))
+        }
+        setBackgroundColor(requireContext().getColor(R.color.divider_color))
+    }
+
+    private fun smallOutlinedBtn(
+        label: String,
+        marginStartDp: Int = 0,
+        colorRes: Int = R.color.main_text,
+        onClick: () -> Unit
+    ): MaterialButton = MaterialButton(
+        requireContext(),
+        null,
+        com.google.android.material.R.attr.materialButtonOutlinedStyle
+    ).apply {
+        text = label
+        textSize = 11f
+        isAllCaps = false
+        insetTop = 0
+        insetBottom = 0
+        minWidth = 0
+        minimumWidth = 0
+        setPadding(dp(10), 0, dp(10), 0)
+        setTextColor(requireContext().getColor(colorRes))
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(34)).apply {
+            if (marginStartDp > 0) marginStart = dp(marginStartDp)
+        }
+        setOnClickListener { onClick() }
+    }
+
+    private fun getDrawableId(resName: String): Int = when (resName) {
+        "ic_food_chai" -> R.drawable.ic_food_chai
+        "ic_food_coffee" -> R.drawable.ic_food_coffee
+        "ic_food_halwa_puri" -> R.drawable.ic_food_halwa_puri
+        "ic_food_club_sandwich" -> R.drawable.ic_food_club_sandwich
+        "ic_food_burger" -> R.drawable.ic_food_burger
+        "ic_food_samosa" -> R.drawable.ic_food_samosa
+        "ic_food_lava_cake" -> R.drawable.ic_food_lava_cake
+        "ic_food_cold_drink" -> R.drawable.ic_food_cold_drink
+        "ic_food_biryani" -> R.drawable.ic_food_biryani
+        else -> R.drawable.ic_baithak_logo
     }
 
     override fun onDestroyView() {
-        super.onDestroyView()
         ordersListener?.remove()
         expensesListener?.remove()
         vendorsListener?.remove()
@@ -1028,6 +1796,10 @@ class OwnerFragment : Fragment(R.layout.fragment_owner) {
         attendanceListener?.remove()
         activityLogsListener?.remove()
         inventoryListener?.remove()
+        menuListener?.remove()
+        staffListener?.remove()
+        notificationsListener?.remove()
+        super.onDestroyView()
         _binding = null
     }
 }

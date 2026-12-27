@@ -11,6 +11,7 @@ import androidx.navigation.fragment.findNavController
 import com.baithakcafe.app.R
 import com.baithakcafe.app.data.remote.AuthManager
 import com.baithakcafe.app.databinding.FragmentLoginBinding
+import com.baithakcafe.app.ui.customer.QrTableScannerFragment
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 class LoginFragment : Fragment(R.layout.fragment_login) {
@@ -21,6 +22,9 @@ class LoginFragment : Fragment(R.layout.fragment_login) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentLoginBinding.bind(view)
+
+        checkExistingSession()
+        updateLogoutButtonVisibility()
 
         binding.loginButton.setOnClickListener {
             performLogin()
@@ -36,6 +40,49 @@ class LoginFragment : Fragment(R.layout.fragment_login) {
 
         binding.guestButton.setOnClickListener {
             performGuestLogin()
+        }
+
+        binding.logoutSessionButton.setOnClickListener {
+            AuthManager.logout()
+            showLoading(false)
+            updateLogoutButtonVisibility()
+            Toast.makeText(requireContext(), "Logged out successfully", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun updateLogoutButtonVisibility() {
+        val currentUser = AuthManager.auth.currentUser
+        if (currentUser != null) {
+            val label = currentUser.email?.takeIf { it.isNotEmpty() } ?: "Guest Session"
+            binding.logoutSessionButton.text = "Log out ($label)"
+            binding.logoutSessionButton.visibility = View.VISIBLE
+        } else {
+            binding.logoutSessionButton.visibility = View.GONE
+        }
+    }
+
+    private fun checkExistingSession() {
+        val currentUid = AuthManager.currentUid ?: return
+        showLoading(true)
+        AuthManager.fetchUserProfile(currentUid) { user ->
+            if (!isAdded || _binding == null) return@fetchUserProfile
+            showLoading(false)
+            if (user != null && user.accountStatus.lowercase() == "active") {
+                val action = when (user.role.lowercase()) {
+                    "owner" -> R.id.action_login_to_owner
+                    "manager" -> R.id.action_login_to_manager
+                    "cashier" -> R.id.action_login_to_cashier
+                    "kitchen" -> R.id.action_login_to_kitchen
+                    else -> R.id.action_login_to_customer
+                }
+                try {
+                    findNavController().navigate(action)
+                } catch (_: Exception) {
+                }
+            } else if (user != null && user.accountStatus.lowercase() != "active") {
+                AuthManager.logout()
+                Toast.makeText(requireContext(), "Account deactivated.", Toast.LENGTH_LONG).show()
+            }
         }
     }
 
@@ -85,7 +132,7 @@ class LoginFragment : Fragment(R.layout.fragment_login) {
     private fun performGuestLogin() {
         showLoading(true)
         AuthManager.signInAsGuest(
-            tableNumber = "QR-Scan-1",
+            tableNumber = QrTableScannerFragment.activeTableNumber,
             onSuccess = { user ->
                 if (!isAdded) return@signInAsGuest
                 showLoading(false)

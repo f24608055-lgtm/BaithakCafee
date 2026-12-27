@@ -30,6 +30,9 @@ class QrTableScannerFragment : Fragment(R.layout.fragment_qr_table_scanner) {
         val adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, tableNumbers)
         binding.tableSpinner.adapter = adapter
 
+        val currentIdx = tableNumbers.indexOf(activeTableNumber).coerceAtLeast(0)
+        binding.tableSpinner.setSelection(currentIdx)
+
         binding.tableSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
                 val num = position + 1
@@ -38,6 +41,10 @@ class QrTableScannerFragment : Fragment(R.layout.fragment_qr_table_scanner) {
                 binding.tableTokenTv.text = getString(R.string.token_format, activeTableToken)
             }
             override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+
+        binding.backBtn.setOnClickListener {
+            findNavController().navigateUp()
         }
 
         binding.scanQrBtn.setOnClickListener {

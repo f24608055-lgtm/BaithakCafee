@@ -14,6 +14,7 @@ import com.baithakcafe.app.data.models.User
 import com.baithakcafe.app.data.remote.AuthManager
 import com.baithakcafe.app.data.remote.DashboardRepository
 import com.baithakcafe.app.databinding.FragmentCashierBinding
+import com.baithakcafe.app.ui.components.CafeUiHelper
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.firebase.firestore.ListenerRegistration
@@ -31,13 +32,13 @@ class CashierFragment : Fragment(R.layout.fragment_cashier) {
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentCashierBinding.bind(view)
 
-        // Backend role verification for Cashier portal
         AuthManager.verifyRole(
             allowedRoles = listOf("cashier", "manager", "owner"),
             onAuthorized = { user ->
-                if (!isAdded) return@verifyRole
+                if (!isAdded || _binding == null) return@verifyRole
                 currentUser = user
                 setupCashierUI(user)
+                checkMyAttendance(user.uid)
                 listenToOrders()
             },
             onUnauthorized = { errorMsg ->
@@ -48,25 +49,21 @@ class CashierFragment : Fragment(R.layout.fragment_cashier) {
         )
 
         binding.clockInButton.setOnClickListener {
-            val user = currentUser
-            if (user != null) {
-                DashboardRepository.recordAttendance(
-                    userUid = user.uid,
-                    userName = user.name.ifEmpty { "Cashier" },
-                    role = "cashier",
-                    onSuccess = {
-                        if (isAdded) {
-                            Toast.makeText(requireContext(), "Clock-In recorded successfully!", Toast.LENGTH_SHORT).show()
-                            binding.attendanceStatusTv.text = "Attendance: Clocked In Today"
-                        }
-                    },
-                    onFailure = { errorMsg ->
-                        if (isAdded) {
-                            Toast.makeText(requireContext(), "Clock-In failed: $errorMsg", Toast.LENGTH_SHORT).show()
-                        }
+            val user = currentUser ?: return@setOnClickListener
+            DashboardRepository.recordAttendance(
+                userUid = user.uid,
+                userName = user.name.ifEmpty { "Cashier" },
+                role = user.role,
+                onSuccess = {
+                    if (isAdded && _binding != null) {
+                        Toast.makeText(requireContext(), "Clock-In recorded successfully!", Toast.LENGTH_SHORT).show()
+                        checkMyAttendance(user.uid)
                     }
-                )
-            }
+                },
+                onFailure = { errorMsg ->
+                    if (isAdded) Toast.makeText(requireContext(), "Clock-In failed: $errorMsg", Toast.LENGTH_SHORT).show()
+                }
+            )
         }
 
         binding.logoutButton.setOnClickListener {
@@ -79,140 +76,280 @@ class CashierFragment : Fragment(R.layout.fragment_cashier) {
     private fun setupCashierUI(user: User) {
         binding.welcomeTextView.text = getString(R.string.welcome_format, user.name.ifEmpty { "Cashier" })
         binding.emailTextView.text = user.email
-        binding.roleTextView.text = getString(R.string.role_format, "Cashier")
+        binding.roleTextView.text = getString(R.string.role_format, user.role.replaceFirstChar { it.uppercase() })
+    }
+
+    private fun checkMyAttendance(uid: String) {
+        DashboardRepository.fetchTodayAttendanceForUser(uid) { rec ->
+            if (!isAdded || _binding == null) return@fetchTodayAttendanceForUser
+            if (rec != null) {
+                binding.attendanceStatusTv.text = "Clocked In: ${rec.timeIn} (${rec.status})"
+                binding.attendanceStatusTv.setTextColor(requireContext().getColor(R.color.cafe_success))
+                binding.clockInButton.text = "Update"
+            } else {
+                binding.attendanceStatusTv.text = "Not Clocked In Yet Today"
+                binding.attendanceStatusTv.setTextColor(requireContext().getColor(R.color.cafe_warning))
+                binding.clockInButton.text = getString(R.string.clock_in)
+            }
+        }
     }
 
     private fun listenToOrders() {
         ordersListener = DashboardRepository.observeOrders { orders ->
-            if (!isAdded) return@observeOrders
+            if (!isAdded || _binding == null) return@observeOrders
             binding.billingOrdersContainer.removeAllViews()
+            binding.verifiedOrdersContainer.removeAllViews()
 
             var cashTotal = 0.0
             var easypaisaTotal = 0.0
             var cashCount = 0
             var easypaisaCount = 0
-            var pendingCount = 0
 
-            for (order in orders) {
-                if (order.paymentStatus.equals("Verified", ignoreCase = true)) {
-                    if (order.paymentMethod.equals("Cash", ignoreCase = true)) {
-                        cashTotal += order.totalAmount
-                        cashCount++
-                    } else if (order.paymentMethod.equals("Easypaisa", ignoreCase = true)) {
-                        easypaisaTotal += order.totalAmount
-                        easypaisaCount++
-                    }
-                } else {
-                    pendingCount++
+            val verifiedOrders = orders.filter { it.paymentStatus.equals("Verified", ignoreCase = true) }
+            val pendingBilling = orders.filter {
+                !it.paymentStatus.equals("Verified", ignoreCase = true) &&
+                    !it.paymentStatus.equals("Rejected", ignoreCase = true) &&
+                    !it.orderStatus.equals("Completed", ignoreCase = true) &&
+                    !it.orderStatus.equals("Cancelled", ignoreCase = true)
+            }
+
+            for (order in verifiedOrders) {
+                if (order.paymentMethod.equals("Cash", ignoreCase = true)) {
+                    cashTotal += order.totalAmount
+                    cashCount++
+                } else if (order.paymentMethod.equals("Easypaisa", ignoreCase = true)) {
+                    easypaisaTotal += order.totalAmount
+                    easypaisaCount++
                 }
             }
 
-            val locale = Locale.getDefault()
-            binding.cashTotalTv.text = "Cash Verified: PKR ${String.format(locale, "%.2f", cashTotal)} ($cashCount txns)"
-            binding.easypaisaTotalTv.text = "Easypaisa Verified: PKR ${String.format(locale, "%.2f", easypaisaTotal)} ($easypaisaCount txns) • Pending: $pendingCount"
-
-            val pendingBilling = orders.filter { !it.paymentStatus.equals("Verified", ignoreCase = true) && !it.orderStatus.equals("Completed", ignoreCase = true) }
+            binding.cashTotalTv.text = "${CafeUiHelper.formatPkr(cashTotal)}\n$cashCount txns"
+            binding.easypaisaTotalTv.text = "${CafeUiHelper.formatPkr(easypaisaTotal)}\n$easypaisaCount txns • ${pendingBilling.size} pending"
 
             if (pendingBilling.isEmpty()) {
-                val emptyTv = TextView(requireContext()).apply {
-                    text = "No pending billing orders."
-                    setTextColor(requireContext().getColor(R.color.muted_text))
-                    setPadding(0, 16, 0, 16)
-                }
-                binding.billingOrdersContainer.addView(emptyTv)
+                binding.billingOrdersContainer.addView(
+                    CafeUiHelper.createEmptyStateText(requireContext(), "No pending billing orders.")
+                )
             } else {
                 for (order in pendingBilling) {
                     addBillingOrderItemView(order)
+                }
+            }
+
+            if (verifiedOrders.isEmpty()) {
+                binding.verifiedOrdersContainer.addView(
+                    CafeUiHelper.createEmptyStateText(requireContext(), "No verified receipts yet.")
+                )
+            } else {
+                for (order in verifiedOrders.take(10)) {
+                    addVerifiedReceiptRow(order)
                 }
             }
         }
     }
 
     private fun addBillingOrderItemView(order: Order) {
-        val locale = Locale.getDefault()
-        val itemLayout = LinearLayout(requireContext()).apply {
-            orientation = LinearLayout.VERTICAL
-            val paddingPx = (12 * resources.displayMetrics.density).toInt()
-            setPadding(0, paddingPx, 0, paddingPx)
-        }
+        val (card, itemLayout) = CafeUiHelper.createItemCard(
+            requireContext(),
+            bgColorRes = R.color.cafe_background,
+            paddingDp = 14,
+            bottomMarginDp = 10
+        )
 
-        val refText = if (order.paymentScreenshotRef.isNotEmpty()) " (TRX Ref: ${order.paymentScreenshotRef})" else ""
-        val headerTv = TextView(requireContext()).apply {
-            text = "Order #${order.orderId.takeLast(6)} • ${order.tableNumber} (${order.customerName.ifEmpty { "Customer" }})$refText"
-            setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium)
+        val headerRow = LinearLayout(requireContext()).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+        }
+        headerRow.addView(TextView(requireContext()).apply {
+            text = "#${order.orderId.takeLast(6)} • ${order.tableNumber}"
             setTextColor(requireContext().getColor(R.color.main_text))
-        }
+            textSize = 14f
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        val (fg, bg, stroke) = CafeUiHelper.statusStyleFor(order.paymentStatus)
+        headerRow.addView(CafeUiHelper.createStatusPill(requireContext(), "${order.paymentMethod} • ${order.paymentStatus}", fg, bg, stroke))
+        itemLayout.addView(headerRow)
 
+        val refText = if (order.paymentScreenshotRef.isNotEmpty()) "\nTRX Reference: ${order.paymentScreenshotRef}" else ""
         val detailsText = order.items.joinToString(", ") { "${it.quantity}x ${it.itemName}" }
-        val detailsTv = TextView(requireContext()).apply {
-            text = "Items: $detailsText\nSubtotal: PKR ${String.format(locale, "%.2f", order.subtotal)} | Tax(5%): PKR ${String.format(locale, "%.2f", order.tax)}\nTotal Bill: PKR ${String.format(locale, "%.2f", order.totalAmount)} [${order.paymentMethod} - ${order.paymentStatus}]"
-            setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall)
-            setTextColor(requireContext().getColor(R.color.muted_text))
-        }
+        itemLayout.addView(TextView(requireContext()).apply {
+            text = "${order.customerName.ifEmpty { "Customer" }} • $detailsText$refText"
+            setTextColor(requireContext().getColor(R.color.secondary_text))
+            textSize = 12.5f
+            setPadding(0, dp(6), 0, 0)
+        })
 
-        val buttonContainer = LinearLayout(requireContext()).apply {
+        itemLayout.addView(TextView(requireContext()).apply {
+            text = "Total: ${CafeUiHelper.formatPkr(order.totalAmount)} (Subtotal ${CafeUiHelper.formatPkr(order.subtotal)} + 5% Tax)"
+            setTextColor(requireContext().getColor(R.color.cafe_primary))
+            textSize = 13f
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+            setPadding(0, dp(4), 0, 0)
+        })
+
+        val btns = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.HORIZONTAL
-            val marginTopPx = (8 * resources.displayMetrics.density).toInt()
-            setPadding(0, marginTopPx, 0, 0)
+            setPadding(0, dp(10), 0, 0)
         }
 
-        val verifyPaymentBtn = MaterialButton(requireContext(), null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-            text = "Verify ${order.paymentMethod} Payment"
+        val verifyBtn = MaterialButton(requireContext(), null, com.google.android.material.R.attr.materialButtonStyle).apply {
+            text = "Verify ${order.paymentMethod}"
             textSize = 12f
-            setOnClickListener {
-                showPaymentVerificationDialog(order)
-            }
+            isAllCaps = false
+            insetTop = 0
+            insetBottom = 0
+            cornerRadius = dp(10)
+            setBackgroundColor(requireContext().getColor(R.color.cafe_primary))
+            setTextColor(requireContext().getColor(R.color.cafe_on_primary))
+            layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f)
+            setOnClickListener { showPaymentVerificationDialog(order) }
         }
 
-        buttonContainer.addView(verifyPaymentBtn)
-
-        itemLayout.addView(headerTv)
-        itemLayout.addView(detailsTv)
-        itemLayout.addView(buttonContainer)
-
-        val divider = View(requireContext()).apply {
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1).apply {
-                setMargins(0, (8 * resources.displayMetrics.density).toInt(), 0, 0)
+        val rejectBtn = MaterialButton(requireContext(), null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            text = "Reject"
+            textSize = 12f
+            isAllCaps = false
+            insetTop = 0
+            insetBottom = 0
+            cornerRadius = dp(10)
+            setTextColor(requireContext().getColor(R.color.cafe_error))
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(38)).apply {
+                marginStart = dp(8)
             }
-            setBackgroundColor(requireContext().getColor(R.color.input_background))
+            setOnClickListener { showRejectPaymentDialog(order) }
         }
 
-        binding.billingOrdersContainer.addView(itemLayout)
-        binding.billingOrdersContainer.addView(divider)
+        btns.addView(verifyBtn)
+        btns.addView(rejectBtn)
+        itemLayout.addView(btns)
+
+        binding.billingOrdersContainer.addView(card)
+    }
+
+    private fun addVerifiedReceiptRow(order: Order) {
+        val (card, row) = CafeUiHelper.createItemCard(
+            requireContext(),
+            bgColorRes = R.color.cafe_background,
+            paddingDp = 12,
+            bottomMarginDp = 8
+        )
+        card.setOnClickListener { showReceiptDialog(order) }
+
+        val topRow = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+        }
+        topRow.addView(TextView(requireContext()).apply {
+            text = "#${order.orderId.takeLast(6)} • ${order.tableNumber} • ${CafeUiHelper.formatPkr(order.totalAmount)}"
+            setTextColor(requireContext().getColor(R.color.main_text))
+            textSize = 13f
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        topRow.addView(
+            CafeUiHelper.createStatusPill(requireContext(), order.paymentMethod, R.color.cafe_success, R.color.cafe_success_bg)
+        )
+        row.addView(topRow)
+
+        row.addView(TextView(requireContext()).apply {
+            text = "${order.orderStatus} • ${DashboardRepository.formatKarachiTime(order.createdAt)} • Tap for receipt"
+            setTextColor(requireContext().getColor(R.color.muted_text))
+            textSize = 11.5f
+            setPadding(0, dp(4), 0, 0)
+        })
+        binding.verifiedOrdersContainer.addView(card)
     }
 
     private fun showPaymentVerificationDialog(order: Order) {
-        val locale = Locale.getDefault()
         val refMsg = if (order.paymentScreenshotRef.isNotEmpty()) "\nEasypaisa TRX Reference: ${order.paymentScreenshotRef}" else ""
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Verify Payment for Order #${order.orderId.takeLast(6)}")
-            .setMessage("Confirm receiving total bill of PKR ${String.format(locale, "%.2f", order.totalAmount)} via ${order.paymentMethod} for ${order.tableNumber}?$refMsg")
-            .setPositiveButton("Verify & Mark Paid") { dialog, _ ->
+            .setTitle("Verify Payment — #${order.orderId.takeLast(6)}")
+            .setMessage("Confirm receiving PKR ${String.format(Locale.US, "%,.2f", order.totalAmount)} via ${order.paymentMethod} for ${order.tableNumber}?$refMsg")
+            .setPositiveButton("Verify & Mark Paid") { _, _ ->
                 DashboardRepository.updatePaymentStatus(
                     orderId = order.orderId,
                     paymentStatus = "Verified",
                     cashierName = currentUser?.name ?: "Cashier",
+                    newOrderStatus = "Pending Confirmation",
                     onSuccess = {
                         if (isAdded) {
-                            Toast.makeText(requireContext(), "Payment verified successfully!", Toast.LENGTH_SHORT).show()
-                            DashboardRepository.updateOrderStatus(order.orderId, "Pending Confirmation", currentUser?.name ?: "Cashier", "cashier", onSuccess = {}, onFailure = {})
+                            Toast.makeText(requireContext(), "Payment verified & forwarded to Manager!", Toast.LENGTH_SHORT).show()
+                            showReceiptDialog(order.copy(paymentStatus = "Verified"))
                         }
                     },
-                    onFailure = { errorMsg ->
-                        if (isAdded) {
-                            Toast.makeText(requireContext(), "Verification failed: $errorMsg", Toast.LENGTH_SHORT).show()
-                        }
+                    onFailure = { e ->
+                        if (isAdded) Toast.makeText(requireContext(), "Verification failed: $e", Toast.LENGTH_SHORT).show()
                     }
                 )
-                dialog.dismiss()
             }
-            .setNegativeButton("Cancel") { dialog, _ -> dialog.dismiss() }
+            .setNegativeButton("Cancel", null)
             .show()
     }
 
+    private fun showRejectPaymentDialog(order: Order) {
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Flag / Reject Payment")
+            .setMessage("Mark payment for Order #${order.orderId.takeLast(6)} (${order.paymentMethod}) as Rejected and cancel the order?")
+            .setPositiveButton("Reject") { _, _ ->
+                DashboardRepository.updatePaymentStatus(
+                    orderId = order.orderId,
+                    paymentStatus = "Rejected",
+                    cashierName = currentUser?.name ?: "Cashier",
+                    newOrderStatus = "Cancelled",
+                    onSuccess = {
+                        if (isAdded) Toast.makeText(requireContext(), "Payment rejected", Toast.LENGTH_SHORT).show()
+                    },
+                    onFailure = { e ->
+                        if (isAdded) Toast.makeText(requireContext(), "Error: $e", Toast.LENGTH_SHORT).show()
+                    }
+                )
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showReceiptDialog(order: Order) {
+        val itemsText = order.items.joinToString("\n") {
+            "${it.quantity}x ${it.itemName} — PKR ${String.format(Locale.US, "%,.2f", it.price * it.quantity)}"
+        }
+        val msg = """
+            Baithak Café — Payment Receipt
+            Order: #${order.orderId.takeLast(6)}
+            Table: ${order.tableNumber}
+            Customer: ${order.customerName.ifEmpty { "Customer" }}
+            Date: ${DashboardRepository.formatKarachiTime(order.createdAt)}
+
+            $itemsText
+
+            Subtotal: PKR ${String.format(Locale.US, "%,.2f", order.subtotal)}
+            Tax (5%): PKR ${String.format(Locale.US, "%,.2f", order.tax)}
+            Total: PKR ${String.format(Locale.US, "%,.2f", order.totalAmount)}
+
+            Method: ${order.paymentMethod}
+            Status: ${order.paymentStatus}
+            ${if (order.paymentScreenshotRef.isNotEmpty()) "TRX Ref: ${order.paymentScreenshotRef}" else ""}
+        """.trimIndent()
+
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Receipt #${order.orderId.takeLast(6)}")
+            .setMessage(msg)
+            .setPositiveButton("Close", null)
+            .show()
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun thinDivider(): View = View(requireContext()).apply {
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1).apply {
+            setMargins(0, dp(4), 0, dp(4))
+        }
+        setBackgroundColor(requireContext().getColor(R.color.divider_color))
+    }
+
     override fun onDestroyView() {
-        super.onDestroyView()
         ordersListener?.remove()
+        super.onDestroyView()
         _binding = null
     }
 }

@@ -1,5 +1,6 @@
 package com.baithakcafe.app.data.remote
 
+import android.util.Log
 import com.baithakcafe.app.data.models.AttendanceRecord
 import com.baithakcafe.app.data.models.Expense
 import com.baithakcafe.app.data.models.FinancialSummary
@@ -18,12 +19,37 @@ import com.google.firebase.firestore.ListenerRegistration
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
+import kotlin.math.roundToLong
 
 @Suppress("unused")
 object DashboardRepository {
 
+    private const val TAG = "DashboardRepository"
+    val karachiTz: TimeZone = TimeZone.getTimeZone("Asia/Karachi")
+
     private val db: FirebaseFirestore
         get() = FirebaseFirestore.getInstance()
+
+    fun roundQty(value: Double): Double = (value * 1000.0).roundToLong() / 1000.0
+
+    fun todayDateKey(): String = dateKeyFor(System.currentTimeMillis())
+
+    fun currentMonthKey(): String = monthKeyFor(System.currentTimeMillis())
+
+    fun currentYearKey(): String = yearKeyFor(System.currentTimeMillis())
+
+    fun dateKeyFor(timestamp: Long): String =
+        SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = karachiTz }.format(Date(timestamp))
+
+    fun monthKeyFor(timestamp: Long): String =
+        SimpleDateFormat("yyyy-MM", Locale.US).apply { timeZone = karachiTz }.format(Date(timestamp))
+
+    fun yearKeyFor(timestamp: Long): String =
+        SimpleDateFormat("yyyy", Locale.US).apply { timeZone = karachiTz }.format(Date(timestamp))
+
+    fun formatKarachiTime(timestamp: Long, pattern: String = "hh:mm a, dd MMM"): String =
+        SimpleDateFormat(pattern, Locale.getDefault()).apply { timeZone = karachiTz }.format(Date(timestamp))
 
     fun seedDefaultDataIfEmpty(onComplete: () -> Unit = {}) {
         db.collection("menu_items").get().addOnSuccessListener { snapshot ->
@@ -165,32 +191,48 @@ object DashboardRepository {
                         }
                     }
 
-                    db.collection("salaries").get().addOnSuccessListener { salSnap ->
-                        if (salSnap.isEmpty) {
-                            val currentMonthYear = SimpleDateFormat("yyyy-MM", Locale.getDefault()).format(Date())
-                            val defaultSalaries = listOf(
-                                SalaryRecord("sal_mgr", "mgr_uid", "Café Manager", "manager", "Branch Manager", currentMonthYear, 65000.0, 65000.0, 0.0, "Paid"),
-                                SalaryRecord("sal_cash", "cash_uid", "Head Cashier", "cashier", "POS Cashier", currentMonthYear, 38000.0, 38000.0, 0.0, "Paid"),
-                                SalaryRecord("sal_k1", "k1", "Master Chef 1", "kitchen", "Master Chef", currentMonthYear, 55000.0, 55000.0, 0.0, "Paid"),
-                                SalaryRecord("sal_k2", "k2", "Master Chef 2", "kitchen", "Master Chef", currentMonthYear, 55000.0, 55000.0, 0.0, "Paid"),
-                                SalaryRecord("sal_k3", "k3", "Chef 1", "kitchen", "Line Chef", currentMonthYear, 42000.0, 21000.0, 21000.0, "Partial"),
-                                SalaryRecord("sal_k4", "k4", "Chef 2", "kitchen", "Line Chef", currentMonthYear, 42000.0, 42000.0, 0.0, "Paid"),
-                                SalaryRecord("sal_k5", "k5", "Helper 1", "kitchen", "Kitchen Helper", currentMonthYear, 28000.0, 28000.0, 0.0, "Paid"),
-                                SalaryRecord("sal_k6", "k6", "Helper 2", "kitchen", "Kitchen Helper", currentMonthYear, 28000.0, 14000.0, 14000.0, "Partial"),
-                                SalaryRecord("sal_k7", "k7", "Helper 3", "kitchen", "Kitchen Helper", currentMonthYear, 28000.0, 28000.0, 0.0, "Paid")
+                    db.collection("vendors").get().addOnSuccessListener { vendorSnap ->
+                        if (vendorSnap.isEmpty) {
+                            val defaultVendors = listOf(
+                                Vendor("v_dairy", "Lahore Dairy Co.", "0300-4455661", 45000.0, 30000.0, 15000.0),
+                                Vendor("v_meat", "K2 Meat Shop", "0321-7788992", 62000.0, 42000.0, 20000.0),
+                                Vendor("v_pack", "EcoPack Pakistan", "0333-1122334", 18000.0, 18000.0, 0.0),
+                                Vendor("v_bakery", "Dawn Bakery Supplies", "0301-9988776", 24000.0, 14000.0, 10000.0)
                             )
-                            for (sal in defaultSalaries) {
-                                db.collection("salaries").document(sal.id).set(sal)
+                            for (v in defaultVendors) {
+                                db.collection("vendors").document(v.id).set(v)
                             }
                         }
-                        onComplete()
-                    }
-                }
-            }
+
+                        db.collection("salaries").get().addOnSuccessListener { salSnap ->
+                            if (salSnap.isEmpty) {
+                                val currentMonthYear = currentMonthKey()
+                                val defaultSalaries = listOf(
+                                    SalaryRecord("sal_mgr_$currentMonthYear", "mgr_uid", "Café Manager", "manager", "Branch Manager", currentMonthYear, 65000.0, 65000.0, 0.0, "Paid"),
+                                    SalaryRecord("sal_cash_$currentMonthYear", "cash_uid", "Head Cashier", "cashier", "POS Cashier", currentMonthYear, 38000.0, 38000.0, 0.0, "Paid"),
+                                    SalaryRecord("sal_k1_$currentMonthYear", "k1", "Master Chef 1", "kitchen", "Master Chef", currentMonthYear, 55000.0, 55000.0, 0.0, "Paid"),
+                                    SalaryRecord("sal_k2_$currentMonthYear", "k2", "Master Chef 2", "kitchen", "Master Chef", currentMonthYear, 55000.0, 55000.0, 0.0, "Paid"),
+                                    SalaryRecord("sal_k3_$currentMonthYear", "k3", "Chef 1", "kitchen", "Line Chef", currentMonthYear, 42000.0, 21000.0, 21000.0, "Partial"),
+                                    SalaryRecord("sal_k4_$currentMonthYear", "k4", "Chef 2", "kitchen", "Line Chef", currentMonthYear, 42000.0, 42000.0, 0.0, "Paid"),
+                                    SalaryRecord("sal_k5_$currentMonthYear", "k5", "Helper 1", "kitchen", "Kitchen Helper", currentMonthYear, 28000.0, 28000.0, 0.0, "Paid"),
+                                    SalaryRecord("sal_k6_$currentMonthYear", "k6", "Helper 2", "kitchen", "Kitchen Helper", currentMonthYear, 28000.0, 14000.0, 14000.0, "Partial"),
+                                    SalaryRecord("sal_k7_$currentMonthYear", "k7", "Helper 3", "kitchen", "Kitchen Helper", currentMonthYear, 28000.0, 28000.0, 0.0, "Paid")
+                                )
+                                for (sal in defaultSalaries) {
+                                    db.collection("salaries").document(sal.id).set(sal)
+                                }
+                            }
+                            onComplete()
+                        }.addOnFailureListener { onComplete() }
+                    }.addOnFailureListener { onComplete() }
+                }.addOnFailureListener { onComplete() }
+            }.addOnFailureListener { onComplete() }
         }.addOnFailureListener {
             onComplete()
         }
     }
+
+    // --- Notifications ---
 
     fun sendNotification(notification: NotificationItem) {
         val docId = db.collection("notifications").document().id
@@ -201,7 +243,12 @@ object DashboardRepository {
     fun observeNotifications(role: String, uid: String, onData: (List<NotificationItem>) -> Unit): ListenerRegistration {
         return db.collection("notifications")
             .whereIn("recipientRole", listOf(role, "all"))
-            .addSnapshotListener { snapshot, _ ->
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    Log.w(TAG, "observeNotifications error: ${error.localizedMessage}")
+                    onData(emptyList())
+                    return@addSnapshotListener
+                }
                 if (snapshot != null) {
                     val notifs = snapshot.documents.mapNotNull { it.toObject(NotificationItem::class.java) }
                         .filter { it.recipientUid.isEmpty() || it.recipientUid == uid }
@@ -212,6 +259,23 @@ object DashboardRepository {
                 }
             }
     }
+
+    fun markNotificationRead(notificationId: String) {
+        if (notificationId.isEmpty()) return
+        db.collection("notifications").document(notificationId).update("isRead", true)
+    }
+
+    fun markAllNotificationsRead(notifications: List<NotificationItem>) {
+        val unread = notifications.filter { !it.isRead && it.id.isNotEmpty() }
+        if (unread.isEmpty()) return
+        val batch = db.batch()
+        for (notif in unread.take(400)) {
+            batch.update(db.collection("notifications").document(notif.id), "isRead", true)
+        }
+        batch.commit()
+    }
+
+    // --- Recipes & Inventory ---
 
     fun getRecipeIngredientsForMenuItem(itemId: String): List<RecipeIngredient> {
         return when (itemId) {
@@ -267,16 +331,21 @@ object DashboardRepository {
         }
     }
 
-    fun deductInventoryForOrder(order: Order, actorName: String = "Manager", onSuccess: () -> Unit, onFailure: (String) -> Unit) {
+    fun deductInventoryForOrder(
+        order: Order,
+        actorName: String = "Manager",
+        onSuccess: () -> Unit,
+        onFailure: (String) -> Unit
+    ) {
         val ingredientTotals = mutableMapOf<String, Pair<String, Double>>()
 
         for (item in order.items) {
             val recipe = getRecipeIngredientsForMenuItem(item.itemId)
             for (ing in recipe) {
                 val current = ingredientTotals[ing.inventoryItemId]
-                val addQty = ing.quantityRequiredPerUnit * item.quantity
+                val addQty = roundQty(ing.quantityRequiredPerUnit * item.quantity)
                 if (current != null) {
-                    ingredientTotals[ing.inventoryItemId] = Pair(ing.inventoryItemName, current.second + addQty)
+                    ingredientTotals[ing.inventoryItemId] = Pair(ing.inventoryItemName, roundQty(current.second + addQty))
                 } else {
                     ingredientTotals[ing.inventoryItemId] = Pair(ing.inventoryItemName, addQty)
                 }
@@ -288,39 +357,41 @@ object DashboardRepository {
             return
         }
 
+        val pendingLowAlerts = mutableListOf<Triple<String, Double, String>>()
+
         db.runTransaction { transaction ->
+            pendingLowAlerts.clear()
             val itemsToUpdate = mutableListOf<Triple<InventoryItem, Double, Boolean>>()
 
             for ((invId, pair) in ingredientTotals) {
                 val requiredQty = pair.second
                 val docRef = db.collection("inventory").document(invId)
                 val snapshot = transaction.get(docRef)
-
-                if (!snapshot.exists()) {
-                    continue
-                }
+                if (!snapshot.exists()) continue
 
                 val invItem = snapshot.toObject(InventoryItem::class.java) ?: continue
                 if (invItem.stockQuantity < requiredQty) {
-                    throw Exception("Insufficient stock for ${invItem.itemName} (Available: ${invItem.stockQuantity} ${invItem.unit}, Required: $requiredQty ${invItem.unit})")
+                    throw Exception("Insufficient stock for ${invItem.itemName} (Available: ${roundQty(invItem.stockQuantity)} ${invItem.unit}, Required: $requiredQty ${invItem.unit})")
                 }
 
-                val newQty = invItem.stockQuantity - requiredQty
+                val newQty = roundQty(invItem.stockQuantity - requiredQty)
                 val isLow = newQty <= invItem.reorderLevel
                 itemsToUpdate.add(Triple(invItem, requiredQty, isLow))
             }
 
             for ((invItem, reqQty, isLow) in itemsToUpdate) {
                 val docRef = db.collection("inventory").document(invItem.id)
-                val newQty = invItem.stockQuantity - reqQty
-                transaction.update(docRef, mapOf(
-                    "stockQuantity" to newQty,
-                    "isLowStock" to isLow
-                ))
+                val newQty = roundQty(invItem.stockQuantity - reqQty)
+                transaction.update(
+                    docRef,
+                    mapOf(
+                        "stockQuantity" to newQty,
+                        "isLowStock" to isLow
+                    )
+                )
 
                 if (isLow) {
-                    sendNotification(NotificationItem(recipientRole = "owner", title = "Low Inventory Alert", message = "${invItem.itemName} is low on stock (${newQty} ${invItem.unit})", type = "Inventory"))
-                    sendNotification(NotificationItem(recipientRole = "manager", title = "Low Inventory Alert", message = "${invItem.itemName} is low on stock (${newQty} ${invItem.unit})", type = "Inventory"))
+                    pendingLowAlerts.add(Triple(invItem.itemName, newQty, invItem.unit))
                 }
 
                 val txId = db.collection("inventory_transactions").document().id
@@ -340,6 +411,25 @@ object DashboardRepository {
                 transaction.set(db.collection("inventory_transactions").document(txId), invTx)
             }
         }.addOnSuccessListener {
+            // Send notifications strictly after transaction commits
+            for ((itemName, newQty, unit) in pendingLowAlerts) {
+                sendNotification(
+                    NotificationItem(
+                        recipientRole = "owner",
+                        title = "Low Inventory Alert",
+                        message = "$itemName is low on stock ($newQty $unit remaining)",
+                        type = "Inventory"
+                    )
+                )
+                sendNotification(
+                    NotificationItem(
+                        recipientRole = "manager",
+                        title = "Low Inventory Alert",
+                        message = "$itemName is low on stock ($newQty $unit remaining)",
+                        type = "Inventory"
+                    )
+                )
+            }
             logActivity("Inventory Deducted", actorName, "manager", "Deducted raw materials for Order #${order.orderId.takeLast(6)}")
             onSuccess()
         }.addOnFailureListener { e ->
@@ -347,16 +437,21 @@ object DashboardRepository {
         }
     }
 
-    fun restoreInventoryForOrder(order: Order, actorName: String = "Manager", onSuccess: () -> Unit, onFailure: (String) -> Unit) {
+    fun restoreInventoryForOrder(
+        order: Order,
+        actorName: String = "Manager",
+        onSuccess: () -> Unit,
+        onFailure: (String) -> Unit
+    ) {
         val ingredientTotals = mutableMapOf<String, Pair<String, Double>>()
 
         for (item in order.items) {
             val recipe = getRecipeIngredientsForMenuItem(item.itemId)
             for (ing in recipe) {
                 val current = ingredientTotals[ing.inventoryItemId]
-                val addQty = ing.quantityRequiredPerUnit * item.quantity
+                val addQty = roundQty(ing.quantityRequiredPerUnit * item.quantity)
                 if (current != null) {
-                    ingredientTotals[ing.inventoryItemId] = Pair(ing.inventoryItemName, current.second + addQty)
+                    ingredientTotals[ing.inventoryItemId] = Pair(ing.inventoryItemName, roundQty(current.second + addQty))
                 } else {
                     ingredientTotals[ing.inventoryItemId] = Pair(ing.inventoryItemName, addQty)
                 }
@@ -375,12 +470,15 @@ object DashboardRepository {
                 val snapshot = transaction.get(docRef)
                 if (snapshot.exists()) {
                     val invItem = snapshot.toObject(InventoryItem::class.java) ?: continue
-                    val newQty = invItem.stockQuantity + restoredQty
+                    val newQty = roundQty(invItem.stockQuantity + restoredQty)
                     val isLow = newQty <= invItem.reorderLevel
-                    transaction.update(docRef, mapOf(
-                        "stockQuantity" to newQty,
-                        "isLowStock" to isLow
-                    ))
+                    transaction.update(
+                        docRef,
+                        mapOf(
+                            "stockQuantity" to newQty,
+                            "isLowStock" to isLow
+                        )
+                    )
 
                     val txId = db.collection("inventory_transactions").document().id
                     val invTx = InventoryTransaction(
@@ -407,29 +505,39 @@ object DashboardRepository {
         }
     }
 
-    fun restockInventoryItem(itemId: String, addedQuantity: Double, supplierName: String, actorName: String, onSuccess: () -> Unit, onFailure: (String) -> Unit) {
+    fun restockInventoryItem(
+        itemId: String,
+        addedQuantity: Double,
+        supplierName: String,
+        actorName: String,
+        onSuccess: () -> Unit,
+        onFailure: (String) -> Unit
+    ) {
         val docRef = db.collection("inventory").document(itemId)
         db.runTransaction { transaction ->
             val snapshot = transaction.get(docRef)
             if (!snapshot.exists()) throw Exception("Item not found")
             val invItem = snapshot.toObject(InventoryItem::class.java) ?: throw Exception("Invalid item")
-            val newQty = invItem.stockQuantity + addedQuantity
+            val cleanAdd = roundQty(addedQuantity)
+            val newQty = roundQty(invItem.stockQuantity + cleanAdd)
             val isLow = newQty <= invItem.reorderLevel
 
-            val updates = mapOf(
-                "stockQuantity" to newQty,
-                "isLowStock" to isLow,
-                "supplierName" to supplierName.ifEmpty { invItem.supplierName },
-                "lastRestocked" to System.currentTimeMillis()
+            transaction.update(
+                docRef,
+                mapOf(
+                    "stockQuantity" to newQty,
+                    "isLowStock" to isLow,
+                    "supplierName" to supplierName.ifEmpty { invItem.supplierName },
+                    "lastRestocked" to System.currentTimeMillis()
+                )
             )
-            transaction.update(docRef, updates)
 
             val txId = db.collection("inventory_transactions").document().id
             val invTx = InventoryTransaction(
                 id = txId,
                 itemId = invItem.id,
                 itemName = invItem.itemName,
-                changeAmount = addedQuantity,
+                changeAmount = cleanAdd,
                 newStockQuantity = newQty,
                 unit = invItem.unit,
                 type = "Restock",
@@ -439,29 +547,72 @@ object DashboardRepository {
             )
             transaction.set(db.collection("inventory_transactions").document(txId), invTx)
         }.addOnSuccessListener {
-            logActivity("Stock Purchase / Restock", actorName, "manager", "Restocked $addedQuantity to item $itemId")
+            logActivity("Stock Restocked", actorName, "manager", "Restocked $addedQuantity to item $itemId")
             onSuccess()
         }.addOnFailureListener { e ->
             onFailure(e.localizedMessage ?: "Restock failed")
         }
     }
 
-    fun saveInventoryItem(item: InventoryItem, actorName: String = "Manager", onSuccess: () -> Unit, onFailure: (String) -> Unit) {
+    fun saveInventoryItem(
+        item: InventoryItem,
+        actorName: String = "Manager",
+        onSuccess: () -> Unit,
+        onFailure: (String) -> Unit
+    ) {
         val docRef = if (item.id.isEmpty()) db.collection("inventory").document() else db.collection("inventory").document(item.id)
-        val isLow = item.stockQuantity <= item.reorderLevel
-        val finalItem = item.copy(id = docRef.id, isLowStock = isLow)
+        val cleanQty = roundQty(item.stockQuantity)
+        val isLow = cleanQty <= item.reorderLevel
+        val finalItem = item.copy(id = docRef.id, stockQuantity = cleanQty, isLowStock = isLow)
 
         docRef.set(finalItem)
             .addOnSuccessListener {
-                logActivity("Inventory Item Saved", actorName, "manager", "Saved inventory item: ${finalItem.itemName} (${finalItem.stockQuantity} ${finalItem.unit})")
+                logActivity("Inventory Item Saved", actorName, "manager", "Saved inventory item: ${finalItem.itemName} ($cleanQty ${finalItem.unit})")
                 onSuccess()
             }
             .addOnFailureListener { e -> onFailure(e.localizedMessage ?: "Save failed") }
     }
 
+    fun deleteInventoryItem(
+        itemId: String,
+        itemName: String,
+        actorName: String = "Manager",
+        onSuccess: () -> Unit,
+        onFailure: (String) -> Unit
+    ) {
+        db.collection("inventory").document(itemId).delete()
+            .addOnSuccessListener {
+                logActivity("Inventory Item Deleted", actorName, "manager", "Deleted inventory item: $itemName")
+                onSuccess()
+            }
+            .addOnFailureListener { e -> onFailure(e.localizedMessage ?: "Delete failed") }
+    }
+
+    fun observeInventory(onData: (List<InventoryItem>) -> Unit): ListenerRegistration {
+        return db.collection("inventory").addSnapshotListener { snapshot, error ->
+            if (error != null) {
+                Log.w(TAG, "observeInventory error: ${error.localizedMessage}")
+                onData(emptyList())
+                return@addSnapshotListener
+            }
+            if (snapshot != null) {
+                val items = snapshot.documents.mapNotNull { it.toObject(InventoryItem::class.java) }
+                    .sortedBy { it.itemName.lowercase() }
+                onData(items)
+            } else {
+                onData(emptyList())
+            }
+        }
+    }
+
     fun observeInventoryTransactions(onData: (List<InventoryTransaction>) -> Unit): ListenerRegistration {
         return db.collection("inventory_transactions")
-            .addSnapshotListener { snapshot, _ ->
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    Log.w(TAG, "observeInventoryTransactions error: ${error.localizedMessage}")
+                    onData(emptyList())
+                    return@addSnapshotListener
+                }
                 if (snapshot != null) {
                     val txs = snapshot.documents.mapNotNull { it.toObject(InventoryTransaction::class.java) }
                         .sortedByDescending { it.timestamp }
@@ -472,8 +623,15 @@ object DashboardRepository {
             }
     }
 
+    // --- Expenses ---
+
     fun observeExpenses(onData: (List<Expense>) -> Unit): ListenerRegistration {
-        return db.collection("expenses").addSnapshotListener { snapshot, _ ->
+        return db.collection("expenses").addSnapshotListener { snapshot, error ->
+            if (error != null) {
+                Log.w(TAG, "observeExpenses error: ${error.localizedMessage}")
+                onData(emptyList())
+                return@addSnapshotListener
+            }
             if (snapshot != null) {
                 val expenses = snapshot.documents.mapNotNull { it.toObject(Expense::class.java) }
                     .sortedByDescending { it.dateRecorded }
@@ -495,11 +653,40 @@ object DashboardRepository {
             .addOnFailureListener { e -> onFailure(e.localizedMessage ?: "Failed to add expense") }
     }
 
+    fun updateExpense(expense: Expense, actorName: String = "Owner", onSuccess: () -> Unit, onFailure: (String) -> Unit) {
+        if (expense.id.isEmpty()) {
+            onFailure("Invalid expense ID")
+            return
+        }
+        db.collection("expenses").document(expense.id).set(expense)
+            .addOnSuccessListener {
+                logActivity("Expense Updated", actorName, "owner", "Updated ${expense.category} expense to PKR ${expense.amount}")
+                onSuccess()
+            }
+            .addOnFailureListener { e -> onFailure(e.localizedMessage ?: "Failed to update expense") }
+    }
+
+    fun deleteExpense(expenseId: String, description: String, actorName: String = "Owner", onSuccess: () -> Unit, onFailure: (String) -> Unit) {
+        db.collection("expenses").document(expenseId).delete()
+            .addOnSuccessListener {
+                logActivity("Expense Deleted", actorName, "owner", "Deleted expense: $description")
+                onSuccess()
+            }
+            .addOnFailureListener { e -> onFailure(e.localizedMessage ?: "Failed to delete expense") }
+    }
+
+    // --- Vendors ---
+
     fun observeVendors(onData: (List<Vendor>) -> Unit): ListenerRegistration {
-        return db.collection("vendors").addSnapshotListener { snapshot, _ ->
+        return db.collection("vendors").addSnapshotListener { snapshot, error ->
+            if (error != null) {
+                Log.w(TAG, "observeVendors error: ${error.localizedMessage}")
+                onData(emptyList())
+                return@addSnapshotListener
+            }
             if (snapshot != null) {
                 val vendors = snapshot.documents.mapNotNull { it.toObject(Vendor::class.java) }
-                    .sortedBy { it.vendorName }
+                    .sortedBy { it.vendorName.lowercase() }
                 onData(vendors)
             } else {
                 onData(emptyList())
@@ -507,20 +694,68 @@ object DashboardRepository {
         }
     }
 
-    fun saveVendor(vendor: Vendor, onSuccess: () -> Unit, onFailure: (String) -> Unit) {
+    fun saveVendor(vendor: Vendor, actorName: String = "Owner", onSuccess: () -> Unit, onFailure: (String) -> Unit) {
         val docRef = if (vendor.id.isEmpty()) db.collection("vendors").document() else db.collection("vendors").document(vendor.id)
         val remaining = (vendor.totalPayable - vendor.amountPaid).coerceAtLeast(0.0)
         val finalVendor = vendor.copy(id = docRef.id, remainingBalance = remaining)
 
         docRef.set(finalVendor)
             .addOnSuccessListener {
-                logActivity("Vendor Profile Saved", "Owner", "owner", "Saved vendor profile: ${finalVendor.vendorName} (Remaining: PKR $remaining)")
+                logActivity("Vendor Saved", actorName, "owner", "Saved vendor: ${finalVendor.vendorName} (Balance: PKR $remaining)")
                 onSuccess()
             }
             .addOnFailureListener { e -> onFailure(e.localizedMessage ?: "Failed to save vendor") }
     }
 
-    fun recordVendorPayment(vendorId: String, paymentAmount: Double, note: String, onSuccess: () -> Unit, onFailure: (String) -> Unit) {
+    fun deleteVendor(vendorId: String, vendorName: String, actorName: String = "Owner", onSuccess: () -> Unit, onFailure: (String) -> Unit) {
+        db.collection("vendors").document(vendorId).delete()
+            .addOnSuccessListener {
+                logActivity("Vendor Deleted", actorName, "owner", "Deleted vendor: $vendorName")
+                onSuccess()
+            }
+            .addOnFailureListener { e -> onFailure(e.localizedMessage ?: "Failed to delete vendor") }
+    }
+
+    fun addVendorPayable(vendorId: String, additionalAmount: Double, note: String, actorName: String = "Owner", onSuccess: () -> Unit, onFailure: (String) -> Unit) {
+        val docRef = db.collection("vendors").document(vendorId)
+        db.runTransaction { transaction ->
+            val snapshot = transaction.get(docRef)
+            if (!snapshot.exists()) throw Exception("Vendor profile not found")
+            val v = snapshot.toObject(Vendor::class.java) ?: throw Exception("Invalid vendor data")
+            val newPayable = v.totalPayable + additionalAmount
+            val newRemaining = (newPayable - v.amountPaid).coerceAtLeast(0.0)
+            val newHistory = v.paymentHistory.toMutableList().apply {
+                add(
+                    mapOf<String, Any>(
+                        "amount" to additionalAmount,
+                        "date" to System.currentTimeMillis(),
+                        "type" to "Invoice",
+                        "note" to note.ifEmpty { "New supplier invoice" }
+                    )
+                )
+            }
+            transaction.update(
+                docRef,
+                mapOf(
+                    "totalPayable" to newPayable,
+                    "remainingBalance" to newRemaining,
+                    "paymentHistory" to newHistory
+                )
+            )
+        }.addOnSuccessListener {
+            logActivity("Vendor Invoice Added", actorName, "owner", "Added payable PKR $additionalAmount to vendor $vendorId")
+            onSuccess()
+        }.addOnFailureListener { e -> onFailure(e.localizedMessage ?: "Failed to add invoice") }
+    }
+
+    fun recordVendorPayment(
+        vendorId: String,
+        paymentAmount: Double,
+        note: String,
+        actorName: String = "Owner",
+        onSuccess: () -> Unit,
+        onFailure: (String) -> Unit
+    ) {
         val docRef = db.collection("vendors").document(vendorId)
         db.runTransaction { transaction ->
             val snapshot = transaction.get(docRef)
@@ -533,33 +768,43 @@ object DashboardRepository {
             val newHistoryItem = mapOf<String, Any>(
                 "amount" to paymentAmount,
                 "date" to System.currentTimeMillis(),
+                "type" to "Payment",
                 "note" to note.ifEmpty { "Vendor payment" }
             )
 
             val updatedHistory = v.paymentHistory.toMutableList().apply { add(newHistoryItem) }
 
-            val updates = mapOf(
-                "amountPaid" to newAmountPaid,
-                "remainingBalance" to newRemaining,
-                "paymentHistory" to updatedHistory,
-                "lastPaymentDate" to System.currentTimeMillis()
+            transaction.update(
+                docRef,
+                mapOf(
+                    "amountPaid" to newAmountPaid,
+                    "remainingBalance" to newRemaining,
+                    "paymentHistory" to updatedHistory,
+                    "lastPaymentDate" to System.currentTimeMillis()
+                )
             )
-            transaction.update(docRef, updates)
         }.addOnSuccessListener {
-            logActivity("Vendor Payment Recorded", "Owner", "owner", "Paid PKR $paymentAmount to Vendor $vendorId")
+            logActivity("Vendor Payment", actorName, "owner", "Paid PKR $paymentAmount to Vendor $vendorId")
             onSuccess()
         }.addOnFailureListener { e ->
             onFailure(e.localizedMessage ?: "Vendor payment failed")
         }
     }
 
+    // --- Salaries / Payroll ---
+
     fun observeSalaries(monthYear: String, onData: (List<SalaryRecord>) -> Unit): ListenerRegistration {
         return db.collection("salaries")
             .whereEqualTo("monthYear", monthYear)
-            .addSnapshotListener { snapshot, _ ->
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    Log.w(TAG, "observeSalaries error: ${error.localizedMessage}")
+                    onData(emptyList())
+                    return@addSnapshotListener
+                }
                 if (snapshot != null) {
                     val salaries = snapshot.documents.mapNotNull { it.toObject(SalaryRecord::class.java) }
-                        .sortedBy { it.employeeName }
+                        .sortedBy { it.employeeName.lowercase() }
                     onData(salaries)
                 } else {
                     onData(emptyList())
@@ -567,7 +812,7 @@ object DashboardRepository {
             }
     }
 
-    fun saveSalaryRecord(salary: SalaryRecord, onSuccess: () -> Unit, onFailure: (String) -> Unit) {
+    fun saveSalaryRecord(salary: SalaryRecord, actorName: String = "Owner", onSuccess: () -> Unit, onFailure: (String) -> Unit) {
         val docRef = if (salary.id.isEmpty()) db.collection("salaries").document() else db.collection("salaries").document(salary.id)
         val remaining = (salary.monthlySalary - salary.amountPaid).coerceAtLeast(0.0)
         val status = if (remaining <= 0.0) "Paid" else if (salary.amountPaid > 0.0) "Partial" else "Unpaid"
@@ -575,13 +820,29 @@ object DashboardRepository {
 
         docRef.set(finalSalary)
             .addOnSuccessListener {
-                logActivity("Salary Record Saved", "Owner", "owner", "Saved salary for ${finalSalary.employeeName}: PKR ${finalSalary.monthlySalary} ($status)")
+                logActivity("Salary Saved", actorName, "owner", "Saved salary for ${finalSalary.employeeName}: PKR ${finalSalary.monthlySalary} ($status)")
                 onSuccess()
             }
             .addOnFailureListener { e -> onFailure(e.localizedMessage ?: "Failed to save salary") }
     }
 
-    fun recordSalaryPayment(salaryId: String, paymentAmount: Double, note: String, onSuccess: () -> Unit, onFailure: (String) -> Unit) {
+    fun deleteSalaryRecord(salaryId: String, employeeName: String, actorName: String = "Owner", onSuccess: () -> Unit, onFailure: (String) -> Unit) {
+        db.collection("salaries").document(salaryId).delete()
+            .addOnSuccessListener {
+                logActivity("Salary Deleted", actorName, "owner", "Deleted salary record for $employeeName")
+                onSuccess()
+            }
+            .addOnFailureListener { e -> onFailure(e.localizedMessage ?: "Delete failed") }
+    }
+
+    fun recordSalaryPayment(
+        salaryId: String,
+        paymentAmount: Double,
+        note: String,
+        actorName: String = "Owner",
+        onSuccess: () -> Unit,
+        onFailure: (String) -> Unit
+    ) {
         val docRef = db.collection("salaries").document(salaryId)
         db.runTransaction { transaction ->
             val snapshot = transaction.get(docRef)
@@ -599,33 +860,45 @@ object DashboardRepository {
             )
             val updatedHistory = sal.paymentHistory.toMutableList().apply { add(newHistoryItem) }
 
-            val updates = mapOf(
-                "amountPaid" to newPaid,
-                "remainingBalance" to newRemaining,
-                "status" to newStatus,
-                "paymentHistory" to updatedHistory,
-                "lastPaymentDate" to System.currentTimeMillis()
+            transaction.update(
+                docRef,
+                mapOf(
+                    "amountPaid" to newPaid,
+                    "remainingBalance" to newRemaining,
+                    "status" to newStatus,
+                    "paymentHistory" to updatedHistory,
+                    "lastPaymentDate" to System.currentTimeMillis()
+                )
             )
-            transaction.update(docRef, updates)
         }.addOnSuccessListener {
-            logActivity("Salary Payment Recorded", "Owner", "owner", "Paid PKR $paymentAmount towards salary $salaryId")
+            logActivity("Salary Payment", actorName, "owner", "Paid PKR $paymentAmount towards salary $salaryId")
             onSuccess()
         }.addOnFailureListener { e ->
             onFailure(e.localizedMessage ?: "Salary payment failed")
         }
     }
 
-    fun recordAttendance(userUid: String, userName: String, role: String, status: String = "Present", onSuccess: () -> Unit, onFailure: (String) -> Unit) {
-        val todayDate = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
-        val timeNow = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date())
-        val docId = "${userUid}_$todayDate"
+    // --- Attendance ---
+
+    fun recordAttendance(
+        userUid: String,
+        userName: String,
+        role: String,
+        status: String = "Present",
+        dateOverride: String = "",
+        onSuccess: () -> Unit,
+        onFailure: (String) -> Unit
+    ) {
+        val targetDate = dateOverride.ifEmpty { todayDateKey() }
+        val timeNow = SimpleDateFormat("hh:mm a", Locale.getDefault()).apply { timeZone = karachiTz }.format(Date())
+        val docId = "${userUid}_$targetDate"
 
         val record = AttendanceRecord(
             id = docId,
             userUid = userUid,
             userName = userName,
             role = role,
-            date = todayDate,
+            date = targetDate,
             timeIn = timeNow,
             status = status
         )
@@ -633,17 +906,39 @@ object DashboardRepository {
         db.collection("attendance").document(docId).set(record)
             .addOnSuccessListener {
                 logActivity("Attendance Marked", userName, role, "$userName ($role) marked as $status at $timeNow")
-                sendNotification(NotificationItem(recipientRole = "owner", title = "Employee Attendance", message = "$userName marked attendance as $status", type = "Attendance"))
+                sendNotification(
+                    NotificationItem(
+                        recipientRole = "owner",
+                        title = "Employee Attendance",
+                        message = "$userName ($role) marked $status at $timeNow",
+                        type = "Attendance"
+                    )
+                )
                 onSuccess()
             }
             .addOnFailureListener { e -> onFailure(e.localizedMessage ?: "Attendance recording failed") }
     }
 
+    fun fetchTodayAttendanceForUser(userUid: String, onResult: (AttendanceRecord?) -> Unit) {
+        val docId = "${userUid}_${todayDateKey()}"
+        db.collection("attendance").document(docId).get()
+            .addOnSuccessListener { doc ->
+                onResult(if (doc != null && doc.exists()) doc.toObject(AttendanceRecord::class.java) else null)
+            }
+            .addOnFailureListener { onResult(null) }
+    }
+
     fun observeAttendanceForDate(date: String, onData: (List<AttendanceRecord>) -> Unit): ListenerRegistration {
         return db.collection("attendance").whereEqualTo("date", date)
-            .addSnapshotListener { snapshot, _ ->
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    Log.w(TAG, "observeAttendanceForDate error: ${error.localizedMessage}")
+                    onData(emptyList())
+                    return@addSnapshotListener
+                }
                 if (snapshot != null) {
                     val records = snapshot.documents.mapNotNull { it.toObject(AttendanceRecord::class.java) }
+                        .sortedBy { it.userName.lowercase() }
                     onData(records)
                 } else {
                     onData(emptyList())
@@ -653,10 +948,15 @@ object DashboardRepository {
 
     fun observeAllAttendance(onData: (List<AttendanceRecord>) -> Unit): ListenerRegistration {
         return db.collection("attendance")
-            .addSnapshotListener { snapshot, _ ->
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    Log.w(TAG, "observeAllAttendance error: ${error.localizedMessage}")
+                    onData(emptyList())
+                    return@addSnapshotListener
+                }
                 if (snapshot != null) {
                     val records = snapshot.documents.mapNotNull { it.toObject(AttendanceRecord::class.java) }
-                        .sortedByDescending { it.date }
+                        .sortedWith(compareByDescending<AttendanceRecord> { it.date }.thenBy { it.userName })
                     onData(records)
                 } else {
                     onData(emptyList())
@@ -664,9 +964,15 @@ object DashboardRepository {
             }
     }
 
+    // --- Menu Items ---
+
     fun observeMenuItems(category: String = "All", searchQuery: String = "", onData: (List<MenuItem>) -> Unit): ListenerRegistration {
-        val collection = db.collection("menu_items")
-        return collection.addSnapshotListener { snapshot, _ ->
+        return db.collection("menu_items").addSnapshotListener { snapshot, error ->
+            if (error != null) {
+                Log.w(TAG, "observeMenuItems error: ${error.localizedMessage}")
+                onData(emptyList())
+                return@addSnapshotListener
+            }
             if (snapshot != null) {
                 var items = snapshot.documents.mapNotNull { it.toObject(MenuItem::class.java) }
                 if (category != "All") {
@@ -676,11 +982,12 @@ object DashboardRepository {
                     val q = searchQuery.lowercase()
                     items = items.filter {
                         it.name.lowercase().contains(q) ||
-                        it.description.lowercase().contains(q) ||
-                        it.ingredients.lowercase().contains(q)
+                            it.description.lowercase().contains(q) ||
+                            it.ingredients.lowercase().contains(q) ||
+                            it.category.lowercase().contains(q)
                     }
                 }
-                onData(items)
+                onData(items.sortedBy { it.name.lowercase() })
             } else {
                 onData(emptyList())
             }
@@ -691,18 +998,40 @@ object DashboardRepository {
         val docRef = if (item.id.isEmpty()) db.collection("menu_items").document() else db.collection("menu_items").document(item.id)
         val finalItem = item.copy(id = docRef.id)
         docRef.set(finalItem)
-            .addOnSuccessListener { onSuccess() }
+            .addOnSuccessListener {
+                logActivity("Menu Item Saved", "Owner", "owner", "Saved menu item: ${finalItem.name} (PKR ${finalItem.price})")
+                onSuccess()
+            }
             .addOnFailureListener { e -> onFailure(e.localizedMessage ?: "Save failed") }
+    }
+
+    fun toggleMenuItemAvailability(itemId: String, isAvailable: Boolean, itemName: String, onSuccess: () -> Unit, onFailure: (String) -> Unit) {
+        db.collection("menu_items").document(itemId).update("isAvailable", isAvailable)
+            .addOnSuccessListener {
+                logActivity("Menu Availability", "Owner", "owner", "Marked '$itemName' as ${if (isAvailable) "Available" else "Unavailable"}")
+                onSuccess()
+            }
+            .addOnFailureListener { e -> onFailure(e.localizedMessage ?: "Update failed") }
     }
 
     fun deleteMenuItem(itemId: String, onSuccess: () -> Unit, onFailure: (String) -> Unit) {
         db.collection("menu_items").document(itemId).delete()
-            .addOnSuccessListener { onSuccess() }
+            .addOnSuccessListener {
+                logActivity("Menu Item Deleted", "Owner", "owner", "Deleted menu item $itemId")
+                onSuccess()
+            }
             .addOnFailureListener { e -> onFailure(e.localizedMessage ?: "Delete failed") }
     }
 
+    // --- Orders ---
+
     fun observeOrders(onData: (List<Order>) -> Unit): ListenerRegistration {
-        return db.collection("orders").addSnapshotListener { snapshot, _ ->
+        return db.collection("orders").addSnapshotListener { snapshot, error ->
+            if (error != null) {
+                Log.w(TAG, "observeOrders error: ${error.localizedMessage}")
+                onData(emptyList())
+                return@addSnapshotListener
+            }
             if (snapshot != null) {
                 val orders = snapshot.documents.mapNotNull { it.toObject(Order::class.java) }
                     .sortedByDescending { it.createdAt }
@@ -718,16 +1047,23 @@ object DashboardRepository {
         val finalOrder = order.copy(orderId = docRef.id)
         docRef.set(finalOrder)
             .addOnSuccessListener {
-                logActivity("Order Placed", finalOrder.customerName, "customer", "Placed order #${finalOrder.orderId.takeLast(6)} for ${finalOrder.tableNumber}")
+                logActivity("Order Placed", finalOrder.customerName, "customer", "Placed order #${finalOrder.orderId.takeLast(6)} for ${finalOrder.tableNumber} (PKR ${String.format(Locale.US, "%.0f", finalOrder.totalAmount)})")
                 sendNotification(NotificationItem(recipientRole = "cashier", title = "New Order Requiring Billing", message = "Order #${finalOrder.orderId.takeLast(6)} placed for ${finalOrder.tableNumber}", type = "Billing"))
                 sendNotification(NotificationItem(recipientRole = "manager", title = "New Customer Order", message = "Order #${finalOrder.orderId.takeLast(6)} for ${finalOrder.tableNumber}", type = "Order"))
-                sendNotification(NotificationItem(recipientRole = "owner", title = "Payment & Order Activity", message = "New order #${finalOrder.orderId.takeLast(6)} placed", type = "Finance"))
+                sendNotification(NotificationItem(recipientRole = "owner", title = "New Order Placed", message = "Order #${finalOrder.orderId.takeLast(6)} • ${finalOrder.tableNumber} • PKR ${String.format(Locale.US, "%.0f", finalOrder.totalAmount)}", type = "Finance"))
                 onSuccess(docRef.id)
             }
             .addOnFailureListener { e -> onFailure(e.localizedMessage ?: "Failed to place order") }
     }
 
-    fun updateOrderStatus(orderId: String, newStatus: String, actorName: String = "Staff", role: String = "staff", onSuccess: () -> Unit, onFailure: (String) -> Unit) {
+    fun updateOrderStatus(
+        orderId: String,
+        newStatus: String,
+        actorName: String = "Staff",
+        role: String = "staff",
+        onSuccess: () -> Unit,
+        onFailure: (String) -> Unit
+    ) {
         val dbRef = db.collection("orders").document(orderId)
         dbRef.get().addOnSuccessListener { doc ->
             val order = doc.toObject(Order::class.java)
@@ -736,25 +1072,39 @@ object DashboardRepository {
                 return@addOnSuccessListener
             }
 
-            val currentTimestamps = order.statusTimestamps
-            val updatedTimestamps = currentTimestamps.toMutableMap().apply {
+            val updatedTimestamps = order.statusTimestamps.toMutableMap().apply {
                 this[newStatus] = System.currentTimeMillis()
             }
 
             if (newStatus.equals("Confirmed", ignoreCase = true) && !order.orderStatus.equals("Confirmed", ignoreCase = true)) {
-                deductInventoryForOrder(order, actorName, onSuccess = {
-                    performOrderStatusUpdate(dbRef, newStatus, updatedTimestamps, orderId, actorName, role, onSuccess, onFailure)
-                }, onFailure = { errorMsg ->
-                    onFailure("Inventory deduction failed: $errorMsg")
-                })
-            } else if (newStatus.equals("Cancelled", ignoreCase = true) && (order.orderStatus.equals("Confirmed", ignoreCase = true) || order.orderStatus.equals("Preparing", ignoreCase = true))) {
-                restoreInventoryForOrder(order, actorName, onSuccess = {
-                    performOrderStatusUpdate(dbRef, newStatus, updatedTimestamps, orderId, actorName, role, onSuccess, onFailure)
-                }, onFailure = { errorMsg ->
-                    onFailure("Inventory restoration failed: $errorMsg")
-                })
+                deductInventoryForOrder(
+                    order,
+                    actorName,
+                    onSuccess = {
+                        performOrderStatusUpdate(dbRef, order.customerUid, newStatus, updatedTimestamps, orderId, actorName, role, onSuccess, onFailure)
+                    },
+                    onFailure = { errorMsg ->
+                        onFailure("Inventory deduction failed: $errorMsg")
+                    }
+                )
+            } else if (newStatus.equals("Cancelled", ignoreCase = true) && (
+                    order.orderStatus.equals("Confirmed", ignoreCase = true) ||
+                        order.orderStatus.equals("Preparing", ignoreCase = true) ||
+                        order.orderStatus.equals("In Kitchen", ignoreCase = true)
+                    )
+            ) {
+                restoreInventoryForOrder(
+                    order,
+                    actorName,
+                    onSuccess = {
+                        performOrderStatusUpdate(dbRef, order.customerUid, newStatus, updatedTimestamps, orderId, actorName, role, onSuccess, onFailure)
+                    },
+                    onFailure = { errorMsg ->
+                        onFailure("Inventory restoration failed: $errorMsg")
+                    }
+                )
             } else {
-                performOrderStatusUpdate(dbRef, newStatus, updatedTimestamps, orderId, actorName, role, onSuccess, onFailure)
+                performOrderStatusUpdate(dbRef, order.customerUid, newStatus, updatedTimestamps, orderId, actorName, role, onSuccess, onFailure)
             }
         }.addOnFailureListener { e ->
             onFailure(e.localizedMessage ?: "Order not found")
@@ -763,6 +1113,7 @@ object DashboardRepository {
 
     private fun performOrderStatusUpdate(
         dbRef: DocumentReference,
+        customerUid: String,
         newStatus: String,
         updatedTimestamps: Map<String, Long>,
         orderId: String,
@@ -779,9 +1130,34 @@ object DashboardRepository {
         dbRef.update(updates)
             .addOnSuccessListener {
                 logActivity("Status Update ($newStatus)", actorName, role, "Order #${orderId.takeLast(6)} transitioned to $newStatus")
-                sendNotification(NotificationItem(recipientRole = "customer", title = "Order Status: $newStatus", message = "Your order #${orderId.takeLast(6)} is now $newStatus", type = "Order"))
+                sendNotification(
+                    NotificationItem(
+                        recipientRole = "customer",
+                        recipientUid = customerUid,
+                        title = "Order Status: $newStatus",
+                        message = "Your order #${orderId.takeLast(6)} is now $newStatus",
+                        type = "Order"
+                    )
+                )
                 if (newStatus.equals("Confirmed", ignoreCase = true)) {
-                    sendNotification(NotificationItem(recipientRole = "kitchen", title = "New Confirmed Order", message = "Order #${orderId.takeLast(6)} ready in kitchen queue", type = "Kitchen"))
+                    sendNotification(
+                        NotificationItem(
+                            recipientRole = "kitchen",
+                            title = "New Confirmed Order",
+                            message = "Order #${orderId.takeLast(6)} ready in kitchen queue",
+                            type = "Kitchen"
+                        )
+                    )
+                }
+                if (newStatus.equals("Ready", ignoreCase = true)) {
+                    sendNotification(
+                        NotificationItem(
+                            recipientRole = "manager",
+                            title = "Order Ready for Serving",
+                            message = "Order #${orderId.takeLast(6)} is ready to serve",
+                            type = "Kitchen"
+                        )
+                    )
                 }
                 onSuccess()
             }
@@ -791,29 +1167,62 @@ object DashboardRepository {
     fun assignOrderToStaff(orderId: String, staffName: String, managerName: String, onSuccess: () -> Unit, onFailure: (String) -> Unit) {
         db.collection("orders").document(orderId).update("preparedBy", staffName)
             .addOnSuccessListener {
-                logActivity("Staff Assigned", managerName, "manager", "Assigned Order #${orderId.takeLast(6)} to kitchen staff: $staffName")
+                logActivity("Staff Assigned", managerName, "manager", "Assigned Order #${orderId.takeLast(6)} to $staffName")
                 onSuccess()
             }
             .addOnFailureListener { e -> onFailure(e.localizedMessage ?: "Assignment failed") }
     }
 
-    fun updatePaymentStatus(orderId: String, paymentStatus: String, paymentRef: String = "", cashierName: String = "Cashier", onSuccess: () -> Unit, onFailure: (String) -> Unit) {
-        val updates = mutableMapOf<String, Any>(
-            "paymentStatus" to paymentStatus
-        )
-        if (paymentRef.isNotEmpty()) {
-            updates["paymentScreenshotRef"] = paymentRef
-        }
-
-        db.collection("orders").document(orderId).update(updates)
-            .addOnSuccessListener {
-                logActivity("Payment Verification", cashierName, "cashier", "Payment status updated to $paymentStatus (Ref: $paymentRef) for Order #${orderId.takeLast(6)}")
-                sendNotification(NotificationItem(recipientRole = "customer", title = "Payment Status Updated", message = "Your payment for Order #${orderId.takeLast(6)} is now $paymentStatus", type = "Payment"))
-                sendNotification(NotificationItem(recipientRole = "owner", title = "Payment Activity", message = "Payment verified as $paymentStatus for Order #${orderId.takeLast(6)}", type = "Finance"))
-                onSuccess()
+    fun updatePaymentStatus(
+        orderId: String,
+        paymentStatus: String,
+        paymentRef: String = "",
+        cashierName: String = "Cashier",
+        newOrderStatus: String? = null,
+        onSuccess: () -> Unit,
+        onFailure: (String) -> Unit
+    ) {
+        val dbRef = db.collection("orders").document(orderId)
+        dbRef.get().addOnSuccessListener { doc ->
+            val order = doc.toObject(Order::class.java)
+            val updates = mutableMapOf<String, Any>("paymentStatus" to paymentStatus)
+            if (paymentRef.isNotEmpty()) {
+                updates["paymentScreenshotRef"] = paymentRef
             }
-            .addOnFailureListener { e -> onFailure(e.localizedMessage ?: "Payment update failed") }
+            if (!newOrderStatus.isNullOrEmpty()) {
+                updates["orderStatus"] = newOrderStatus
+                val tsMap = (order?.statusTimestamps ?: emptyMap()).toMutableMap()
+                tsMap[newOrderStatus] = System.currentTimeMillis()
+                updates["statusTimestamps"] = tsMap
+            }
+
+            dbRef.update(updates)
+                .addOnSuccessListener {
+                    logActivity("Payment Verification", cashierName, "cashier", "Payment marked $paymentStatus for Order #${orderId.takeLast(6)}${if (paymentRef.isNotEmpty()) " (Ref: $paymentRef)" else ""}")
+                    sendNotification(
+                        NotificationItem(
+                            recipientRole = "customer",
+                            recipientUid = order?.customerUid ?: "",
+                            title = "Payment $paymentStatus",
+                            message = "Your payment for Order #${orderId.takeLast(6)} is now $paymentStatus",
+                            type = "Payment"
+                        )
+                    )
+                    sendNotification(
+                        NotificationItem(
+                            recipientRole = "owner",
+                            title = "Payment $paymentStatus",
+                            message = "Order #${orderId.takeLast(6)} payment marked $paymentStatus by $cashierName",
+                            type = "Finance"
+                        )
+                    )
+                    onSuccess()
+                }
+                .addOnFailureListener { e -> onFailure(e.localizedMessage ?: "Payment update failed") }
+        }.addOnFailureListener { e -> onFailure(e.localizedMessage ?: "Order lookup failed") }
     }
+
+    // --- Activity Logs & Financials ---
 
     fun logActivity(action: String, actorName: String, role: String, details: String) {
         val logId = db.collection("activity_logs").document().id
@@ -830,7 +1239,12 @@ object DashboardRepository {
 
     fun observeActivityLogs(onData: (List<Map<String, Any>>) -> Unit): ListenerRegistration {
         return db.collection("activity_logs")
-            .addSnapshotListener { snapshot, _ ->
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    Log.w(TAG, "observeActivityLogs error: ${error.localizedMessage}")
+                    onData(emptyList())
+                    return@addSnapshotListener
+                }
                 if (snapshot != null) {
                     val logs = snapshot.documents.mapNotNull { it.data }
                         .sortedByDescending { (it["timestamp"] as? Long) ?: 0L }
@@ -841,24 +1255,11 @@ object DashboardRepository {
             }
     }
 
-    fun observeInventory(onData: (List<InventoryItem>) -> Unit): ListenerRegistration {
-        return db.collection("inventory").addSnapshotListener { snapshot, _ ->
-            if (snapshot != null) {
-                val items = snapshot.documents.mapNotNull { it.toObject(InventoryItem::class.java) }
-                    .sortedBy { it.itemName }
-                onData(items)
-            } else {
-                onData(emptyList())
-            }
-        }
-    }
-
     fun getOwnerFinancials(onData: (FinancialSummary) -> Unit) {
         db.collection("financials").document("summary").get()
             .addOnSuccessListener { doc ->
                 if (doc != null && doc.exists()) {
-                    val summary = doc.toObject(FinancialSummary::class.java) ?: FinancialSummary()
-                    onData(summary)
+                    onData(doc.toObject(FinancialSummary::class.java) ?: FinancialSummary())
                 } else {
                     onData(FinancialSummary())
                 }
